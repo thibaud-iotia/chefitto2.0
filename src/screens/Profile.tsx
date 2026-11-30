@@ -1,5 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
+import { ChevronRight } from '../components/icons';
 import { toIsoDate } from '../domain/calendar';
 import { upcomingCount } from '../domain/logic';
 import { MAX_SERVINGS, MIN_SERVINGS, servingsLabel } from '../domain/servings';
@@ -90,6 +92,13 @@ export default function Profile() {
           Mettre à jour
         </Button>
       </form>
+      <Link to="/profile/reminders" className={`${s.card} ${s.clickable} ${s.histEntry}`}>
+        <span>
+          <span className={s.histName}>Rappels et widget</span>
+          <span className={s.histMeta}>Être prévenu quand il faut cuisiner</span>
+        </span>
+        <ChevronRight />
+      </Link>
       <p className={s.about}>Chefitto vous aide à décider quoi cuisiner : recettes, frigo, planning et suggestions.</p>
       <Button variant="ghost" block onClick={() => void signOut()}>
         Se déconnecter

@@ -2,6 +2,7 @@ import type { SupabaseClient, User as SbUser } from '@supabase/supabase-js';
 import { safeImageUrl } from '../domain/images';
 import { daysBetween, toIsoDate, weekStart, type IsoDate } from '../domain/calendar';
 import { datedPlan, planKey } from '../domain/logic';
+import { DEFAULT_REMINDERS, readTime, type ReminderSettings } from '../domain/reminders';
 import { clampServings, DEFAULT_HOUSEHOLD, DEFAULT_SERVINGS } from '../domain/servings';
 import { SEED_FRIDGE, SEED_RECIPES } from '../domain/seed';
 import type {
@@ -16,6 +17,7 @@ import type {
   User,
   UserData,
 } from '../domain/types';
+import type { PushKeys } from './push';
 import { RepositoryError, friendlyAuthError, type Repository } from './repository';
 
 interface RecipeRow {
@@ -128,6 +130,31 @@ function isMissingTable(e: { message: string; code?: string } | null, table: str
   if (e.code === 'PGRST205' || e.code === '42P01') return true;
   const m = e.message.toLowerCase();
   return m.includes(table) && (m.includes('could not find the table') || m.includes('does not exist'));
+}
+
+/** Rappels et widget : tables et fonction absentes tant que `schema.sql` n'a pas été ré-exécuté. */
+export const REMINDERS_MESSAGE = 'Mettez à jour la base (supabase/schema.sql) pour activer les rappels et le widget';
+
+interface ReminderRow {
+  lunch_on: boolean;
+  lunch_at: string;
+  dinner_on: boolean;
+  dinner_at: string;
+  time_zone: string;
+}
+
+const toReminders = (r: ReminderRow): ReminderSettings => ({
+  meals: [
+    { on: r.lunch_on, at: readTime(r.lunch_at, DEFAULT_REMINDERS.meals[0].at) },
+    { on: r.dinner_on, at: readTime(r.dinner_at, DEFAULT_REMINDERS.meals[1].at) },
+  ],
+  timeZone: r.time_zone,
+});
+
+/** `check`, avec un message clair si la base n'a pas encore la table / la fonction des rappels. */
+function checkReminders<D>(res: { data?: D | null; error: { message: string; code?: string } | null }, name: string): D {
+  if (isMissingTable(res.error, name) || res.error?.code === 'PGRST202') throw new RepositoryError(REMINDERS_MESSAGE);
+  return check(res);
 }
 
 const toUser = (u: SbUser): User => ({ id: u.id, email: u.email ?? '' });
@@ -314,5 +341,53 @@ export class SupabaseRepository implements Repository {
     if (day < 0 || day > 6) throw new RepositoryError(LEGACY_PLAN_MESSAGE);
     if (recipeId) check(await this.sb.from(LEGACY_PLAN_TABLE).upsert({ user_id: user.id, day, meal, recipe_id: recipeId }));
     else check(await this.sb.from(LEGACY_PLAN_TABLE).delete().eq('user_id', user.id).eq('day', day).eq('meal', meal));
+  }
+
+  async getReminders(user: User): Promise<ReminderSettings> {
+    const row = checkReminders(
+      await this.sb
+        .from('reminder_settings')
+        .select('lunch_on,lunch_at,dinner_on,dinner_at,time_zone')
+        .eq('user_id', user.id)
+        .maybeSingle<ReminderRow>(),
+      'reminder_settings',
+    );
+    return row ? toReminders(row) : DEFAULT_REMINDERS;
+  }
+
+  async saveReminders(user: User, { meals: [lunch, dinner], timeZone }: ReminderSettings): Promise<void> {
+    const row: ReminderRow = { lunch_on: lunch.on, lunch_at: lunch.at, dinner_on: dinner.on, dinner_at: dinner.at, time_zone: timeZone };
+    checkReminders(await this.sb.from('reminder_settings').upsert({ user_id: user.id, ...row }), 'reminder_settings');
+  }
+
+  async savePushSubscription(_user: User, keys: PushKeys): Promise<void> {
+    // Fonction SQL : un appareil déjà abonné à un autre compte change de propriétaire (invisible par RLS).
+    checkReminders(
+      await this.sb.rpc('save_push_subscription', { p_endpoint: keys.endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth }),
+      'save_push_subscription',
+    );
+  }
+
+  async removePushSubscription(user: User, endpoint: string): Promise<void> {
+    checkReminders(await this.sb.from('push_subscriptions').delete().eq('user_id', user.id).eq('endpoint', endpoint), 'push_subscriptions');
+  }
+
+  async getWidget(user: User): Promise<string | null> {
+    const row = checkReminders(
+      await this.sb.from('widget_tokens').select('created_at').eq('user_id', user.id).maybeSingle<{ created_at: string }>(),
+      'widget_tokens',
+    );
+    return row?.created_at ?? null;
+  }
+
+  async saveWidget(user: User, tokenHash: string): Promise<void> {
+    checkReminders(
+      await this.sb.from('widget_tokens').upsert({ user_id: user.id, token_hash: tokenHash, created_at: new Date().toISOString() }),
+      'widget_tokens',
+    );
+  }
+
+  async deleteWidget(user: User): Promise<void> {
+    checkReminders(await this.sb.from('widget_tokens').delete().eq('user_id', user.id), 'widget_tokens');
   }
 }

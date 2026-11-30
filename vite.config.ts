@@ -43,7 +43,10 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Notifications (rappels de repas) : public/push-sw.js, exécuté par le service worker généré.
+          importScripts: ['push-sw.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          globIgnores: ['**/node_modules/**/*', 'push-sw.js'],
           navigateFallback: 'index.html',
           runtimeCaching: [
             {
@@ -79,7 +82,7 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/**/*.test.ts'],
+      include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/**/*.test.ts', 'supabase/tests/**/*.test.ts'],
       css: { modules: { classNameStrategy: 'non-scoped' } },
       coverage: {
         provider: 'v8',

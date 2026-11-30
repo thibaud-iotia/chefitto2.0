@@ -71,6 +71,24 @@ via « Ajouter à l'écran d'accueil » (pas de compte Apple Developer).
 | 57 | **Planning chargé par pages de 1000** (`PLAN_PAGE`, trié par date décroissante puis repas) jusqu'à une page incomplète | PostgREST tronque à 1000 lignes **sans erreur** : au-delà de 71 semaines complètes, des repas (passés ou à venir) auraient disparu. |
 | 58 | **Recherche dans le choix du plat** (`SheetSearch`, feuille « Choisir » / « Changer ») : sur le **nom**, même règle que l'accueil (`filterRecipes`) ; pas de focus automatique ; recherche vidée à chaque ouverture (liée à l'objet `sheet`) ; « Retirer ce repas » masqué pendant la recherche ; Entrée replie le clavier, Échap efface puis ferme ; nombre de résultats annoncé (`aria-live`). Feuille à **hauteur fixe** (88 %) et hauteur du clavier réservée en bas (`useKeyboardInset`, `visualViewport`) | Parcourir toutes les recettes une à une ne tient pas au-delà de quelques-unes. Ancrée en bas, une feuille qui rétrécit avec les résultats ferait descendre le champ sous le clavier ; iOS et Android recouvrent la page sans la redimensionner. |
 | 59 | **Barre d'état iPhone (appli sur l'écran d'accueil) = couleur du haut de l'écran affiché** : `useStatusBar` (`components/statusBar.ts`) met à jour ensemble `theme-color` et le fond de `html` / `body` (`--app-chrome`) : clair par défaut, sombre (splash, mode cuisine), assombri sous une feuille ; la dernière demande gagne. Halos estompés en haut sur téléphone (`--status-fade-*`), barre de sélection en `--gray-50`, `background_color` du manifest = `theme_color`. Style `default` conservé | iOS 15-18 lit `theme-color` ; iOS 26 l'ignorerait pour le fond de `body` (retours de développeurs, pas de doc Apple), qui valait `#e2e2ec` contre `#f7f7fb` pour les écrans. `black-translucent` : heure et batterie toujours blanches, illisibles sur nos écrans clairs. Test E2E sur les pixels du bord haut. |
+| 60 | **Rappels = Web Push** (iOS ≥ 16.4, appli sur l'écran d'accueil), une heure par repas, rien si le créneau est vide. **pg_cron chaque minute → SQL local `due_reminders` → `pg_net` vers l'Edge Function `meal-reminders` seulement s'il y a un rappel dû**. Fenêtre de rattrapage 15 min ; réservation atomique (`reminder_log`, clé jour + repas + heure : changer l'heure redonne un rappel), rendue si aucun appareil n'a pu être joint | Choix validés. Une PWA fermée ne peut pas programmer de notification locale : il faut un serveur. Filtrer en SQL évite ~43 000 appels de fonction par mois. Jamais de doublon, un échec passager est retenté. |
+| 61 | **Heure locale au fuseau de l'utilisateur** (`reminder_settings.time_zone`, rafraîchi au démarrage), calculée en SQL (`at time zone`) ; fuseau inconnu refusé par un trigger | Heure d'été et voyages sans code ; un seul fuseau invalide ferait échouer les rappels de tous. |
+| 62 | **Web Push écrit en WebCrypto** (`_shared/webPush.ts` : RFC 8291 + VAPID RFC 8292), sans dépendance, vérifié sur le vecteur officiel de la RFC. Destinations limitées aux services de push connus (code **et** contrainte SQL), redirections non suivies | Même code Deno / Node, testable sans réseau. L'adresse d'envoi vient du client : sans liste fermée, le serveur pourrait être dirigé vers une adresse interne (SSRF). |
+| 63 | `meal-reminders` et `today-widget` déployées **`--no-verify-jwt`** : elles contrôlent elles-mêmes `x-cron-secret` (temps constant), le jeton utilisateur (Supabase Auth) ou le jeton du widget | pg_cron et Scriptable n'ont pas de JWT. `jwt.ts` (signature non vérifiée) n'y est donc **pas** utilisable. |
+| 64 | **Abonnement lié à un seul compte** : RPC `save_push_subscription` (l'appareil change de propriétaire, 10 par compte), désabonnement à la déconnexion (avant la fin de session, 3 s max), réabonnement au démarrage (`sync`), abonnements expirés (404 / 410) supprimés | Téléphone partagé : on ne reçoit jamais les repas d'un autre. iOS peut renouveler un abonnement sans prévenir. |
+| 65 | `public/push-sw.js` ajouté au service worker généré (`workbox.importScripts`) ; toujours une notification, même si le contenu est illisible ; ouvre seulement des routes connues | Garde `generateSW`. iOS retire l'autorisation après des push silencieux. |
+| 66 | **Widget = script Scriptable** (iPhone) : une PWA ne peut pas fournir de widget. Jeton 256 bits propre au widget, en en-tête, **seule l'empreinte SHA-256 est en base**, révocable, lecture des repas à ± 1 jour seulement ; script affiché une fois ; dernière réponse du jour gardée hors réseau | Choix validé. Limite iOS : toucher le widget ouvre **Safari**, pas l'appli installée (s'y connecter une fois) ; iOS décide du moment du rafraîchissement. |
+| 67 | **SQL testé dans un vrai Postgres** (PGlite, `supabase/tests`) avec rôles, privilèges par défaut et `auth.uid()` de Supabase | Fuseaux, RLS et droits ne se simulent pas. |
+
+## Rappels de repas et widget (code terminé le 2026-11-30)
+
+Détails : ADR 60-67. Mise en service : voir « Actions manuelles ».
+
+- [x] SQL : `reminder_settings`, `push_subscriptions`, `reminder_log`, `widget_tokens`, fonctions, RLS ; `reminders-cron.sql`
+- [x] Serveur : `webPush.ts`, `mealReminders.ts`, `todayWidget.ts`, Edge Functions, déploiement CI, `npm run vapid`
+- [x] App : écran « Rappels et widget » (Profil), interrupteurs, heures, notification de test, script du widget
+- [x] Tests : SQL (PGlite), chiffrement (RFC), serveur, service worker, script du widget exécuté, écran, E2E (push réel via CDP, axe)
+- [ ] À vérifier sur un vrai iPhone après mise en service (notification reçue, widget affiché)
 
 ## Vidéos du mode cuisine (terminé le 2026-11-20)
 
@@ -204,6 +222,9 @@ Voir `supabase/schema.sql`. Toutes les tables ont `user_id` + RLS `auth.uid() = 
 - `fridge_items(id, user_id, name, category, created_at)`
 - `planned_meals(user_id, meal_date, meal 0-1, recipe_id)` — PK (user_id, meal_date, meal)
 - `plan_entries(user_id, day 0-6, meal 0-1, recipe_id)` — ancienne semaine type, vidée par la migration (gardée pour les anciens clients)
+- `reminder_settings(user_id, lunch_on, lunch_at, dinner_on, dinner_at, time_zone)` — heures des rappels
+- `push_subscriptions(endpoint, user_id, p256dh, auth)` — appareils abonnés ; `reminder_log` — rappels envoyés (serveur seulement)
+- `widget_tokens(user_id, token_hash)` — empreinte du jeton du widget
 - `step_videos_cache(key, video, created_at)` — cache partagé des vidéos du mode cuisine, **sans `user_id`** : réservé à l'Edge Function (`service_role`), invisible des clients
 
 Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisateur (`profiles.seeded`).
@@ -226,6 +247,7 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 | Nouvelle recette | `#/add` | ☑ |
 | Importer (recherche Marmiton + lien) | `#/add/import` | ☑ |
 | Profil | `#/profile` | ☑ |
+| Rappels et widget | `#/profile/reminders` | ☑ |
 | Bottom sheet + toast | global | ☑ |
 
 ## Étapes
@@ -255,6 +277,9 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
       (ou secrets `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_REF` pour le déploiement auto en CI).
 - [ ] Planning sur plusieurs semaines : ré-exécuter `supabase/schema.sql` (crée `planned_meals`, y déplace le planning
       actuel vers la semaine en cours). D'ici là l'app reste utilisable, mais seule la semaine en cours est modifiable.
+- [ ] Rappels et widget : `npm run vapid` et suivre ses 3 étapes (secret GitHub, secrets Supabase, Vault), ré-exécuter
+      `supabase/schema.sql`, exécuter `supabase/reminders-cron.sql`, déployer `meal-reminders` et `today-widget` avec
+      `--no-verify-jwt` (auto en CI si secrets Supabase présents). Détails : README.
 - [x] Vidéos du mode cuisine : créer une clé YouTube Data API v3 (Google Cloud Console), puis
       `npx supabase secrets set YOUTUBE_API_KEY=... --project-ref <ref>`, ré-exécuter `supabase/schema.sql`
       (table `step_videos_cache`) et `npx supabase functions deploy step-videos --project-ref <ref> --use-api`
@@ -319,6 +344,9 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 
 - 2026-11-30 : barre d'état sur iPhone de la couleur de l'écran (ADR 59). 447 tests unitaires/intégration, 64 E2E hors
   réseau verts en séquentiel (iPhone + Android). JS initial 114,9 KiB / 130.
+
+- 2026-11-30 : rappels de repas en notification et widget iPhone Scriptable (ADR 60-67). 652 tests unitaires/intégration
+  (97,5 % lignes), 72 E2E hors réseau verts en séquentiel (iPhone + Android). JS initial 120,8 KiB / 130.
 
 ## Pistes V2
 

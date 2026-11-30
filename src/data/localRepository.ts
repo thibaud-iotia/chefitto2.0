@@ -1,8 +1,10 @@
 import { SEED_FRIDGE, SEED_RECIPES } from '../domain/seed';
 import { toIsoDate, weekStart, type IsoDate } from '../domain/calendar';
 import { datedPlan, planKey, withoutRecipes } from '../domain/logic';
+import { DEFAULT_REMINDERS, type ReminderSettings } from '../domain/reminders';
 import { clampServings, DEFAULT_HOUSEHOLD, DEFAULT_SERVINGS } from '../domain/servings';
 import type { FoodCategory, FridgeItem, Profile, Recipe, RecipeDraft, User, UserData } from '../domain/types';
+import type { PushKeys } from './push';
 import { RepositoryError, type Repository } from './repository';
 
 /**
@@ -12,6 +14,14 @@ import { RepositoryError, type Repository } from './repository';
 const PREFIX = 'chefitto:v1';
 const SESSION_KEY = `${PREFIX}:session`;
 const dataKey = (userId: string) => `${PREFIX}:data:${userId}`;
+/** Rappels à part : jamais mêlés aux données chargées à chaque démarrage. */
+const remindersKey = (userId: string) => `${PREFIX}:reminders:${userId}`;
+
+interface LocalReminders {
+  settings?: ReminderSettings;
+  devices?: PushKeys[];
+  widget?: { hash: string; since: string };
+}
 
 const uid = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -207,5 +217,44 @@ export class LocalRepository implements Repository {
       if (recipeId) d.plan[k] = recipeId;
       else delete d.plan[k];
     });
+  }
+
+  private reminders(user: User): LocalReminders {
+    return read<LocalReminders>(remindersKey(user.id)) ?? {};
+  }
+
+  private async patchReminders(user: User, patch: (r: LocalReminders) => LocalReminders): Promise<void> {
+    await this.tick();
+    write(remindersKey(user.id), patch(this.reminders(user)));
+  }
+
+  async getReminders(user: User): Promise<ReminderSettings> {
+    await this.tick();
+    return this.reminders(user).settings ?? DEFAULT_REMINDERS;
+  }
+
+  saveReminders(user: User, settings: ReminderSettings): Promise<void> {
+    return this.patchReminders(user, (r) => ({ ...r, settings }));
+  }
+
+  savePushSubscription(user: User, keys: PushKeys): Promise<void> {
+    return this.patchReminders(user, (r) => ({ ...r, devices: [...(r.devices ?? []).filter((d) => d.endpoint !== keys.endpoint), keys] }));
+  }
+
+  removePushSubscription(user: User, endpoint: string): Promise<void> {
+    return this.patchReminders(user, (r) => ({ ...r, devices: (r.devices ?? []).filter((d) => d.endpoint !== endpoint) }));
+  }
+
+  async getWidget(user: User): Promise<string | null> {
+    await this.tick();
+    return this.reminders(user).widget?.since ?? null;
+  }
+
+  saveWidget(user: User, tokenHash: string): Promise<void> {
+    return this.patchReminders(user, (r) => ({ ...r, widget: { hash: tokenHash, since: new Date().toISOString() } }));
+  }
+
+  deleteWidget(user: User): Promise<void> {
+    return this.patchReminders(user, (r) => ({ ...r, widget: undefined }));
   }
 }

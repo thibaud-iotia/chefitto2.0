@@ -126,12 +126,16 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
       - name: Déployer les fonctions (Supabase)
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.SUPABASE_PROJECT_REF != ''
         run: |
           npx --yes supabase@2 functions deploy recipe-import --project-ref "$SUPABASE_PROJECT_REF" --use-api
           npx --yes supabase@2 functions deploy fridge-scan --project-ref "$SUPABASE_PROJECT_REF" --use-api
           npx --yes supabase@2 functions deploy step-videos --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          # Sans JWT : pg_cron et le widget ont leur propre secret, que ces fonctions contrôlent elles-mêmes.
+          npx --yes supabase@2 functions deploy meal-reminders --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+          npx --yes supabase@2 functions deploy today-widget --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
       - uses: actions/configure-pages@v5
       # Nom propre à chaque essai : en relançant le job, l'artefact de l'essai précédent existe encore et
       # deploy-pages refuse deux artefacts du même nom.

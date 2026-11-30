@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { PHOTO_ORIGIN, expect, photoUrl, test } from './fixtures';
 
-const SCREENS = ['/home', '/fridge', '/planning', '/planning/history', '/suggestions', '/add', '/add/import', '/profile'];
+const SCREENS = ['/home', '/fridge', '/planning', '/planning/history', '/suggestions', '/add', '/add/import', '/profile', '/profile/reminders'];
 
 test.describe('accessibilité (axe, WCAG 2.1 AA)', () => {
   test('splash et auth', async ({ page }) => {

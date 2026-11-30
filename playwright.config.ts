@@ -37,6 +37,12 @@ export default defineConfig({
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
-    env: { VITE_DATA_MODE: 'local' },
+    env: {
+      VITE_DATA_MODE: 'local',
+      // Rappels et widget : clé VAPID et adresses factices (abonnement et serveur simulés dans les tests).
+      VITE_VAPID_PUBLIC_KEY: 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
+      VITE_MEAL_REMINDERS_URL: 'api/meal-reminders',
+      VITE_TODAY_WIDGET_URL: 'api/today-widget',
+    },
   },
 });

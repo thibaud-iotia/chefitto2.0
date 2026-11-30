@@ -1,5 +1,7 @@
 import type { IsoDate } from '../domain/calendar';
+import type { ReminderSettings } from '../domain/reminders';
 import type { FoodCategory, FridgeItem, Profile, Recipe, RecipeDraft, User, UserData } from '../domain/types';
+import type { PushKeys } from './push';
 
 /**
  * Contrat d'accès aux données. Deux implémentations :
@@ -35,6 +37,18 @@ export interface Repository {
   removeFridgeItem(user: User, id: string): Promise<void>;
   /** Place une recette (ou rien : `null`) au repas `meal` (0 midi, 1 soir) du jour `date`. */
   setPlanEntry(user: User, date: IsoDate, meal: number, recipeId: string | null): Promise<void>;
+
+  /** Rappels de repas : réglages du compte (valeurs par défaut s'il n'y en a pas). */
+  getReminders(user: User): Promise<ReminderSettings>;
+  saveReminders(user: User, settings: ReminderSettings): Promise<void>;
+  /** Abonne un appareil aux notifications du compte (il quitte l'éventuel compte précédent). */
+  savePushSubscription(user: User, keys: PushKeys): Promise<void>;
+  removePushSubscription(user: User, endpoint: string): Promise<void>;
+  /** Date (ISO) de création du jeton du widget, ou `null`. */
+  getWidget(user: User): Promise<string | null>;
+  /** Remplace le jeton du widget (seule son empreinte est gardée) : l'ancien ne fonctionne plus. */
+  saveWidget(user: User, tokenHash: string): Promise<void>;
+  deleteWidget(user: User): Promise<void>;
 }
 
 export class RepositoryError extends Error {}

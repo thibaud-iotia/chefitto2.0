@@ -1098,6 +1098,57 @@
   margin: 0;
 }
 
+/* ---------- Rappels et widget ---------- */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+.settingControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.timeInput {
+  height: 44px;
+  min-width: 96px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  color: var(--gray-900);
+  font-family: var(--font-mono);
+  /* 16px minimum : évite le zoom auto d'iOS au focus */
+  font-size: 16px;
+  text-align: center;
+}
+.timeInput:disabled {
+  color: var(--gray-600);
+  opacity: 1;
+}
+.settings a {
+  color: var(--red-700);
+  text-decoration: underline;
+}
+.widgetSteps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--gray-800);
+}
+
 /* ---------- Import en ligne ---------- */
 .importLead {
   margin: -4px 0 0;

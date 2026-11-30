@@ -237,6 +237,33 @@ export function Chip({ on, children, onClick }: { on: boolean; children: ReactNo
   );
 }
 
+/* ---------- Switch ---------- */
+export function Switch({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className={cx(s.switch, checked && s.switchOn)}
+      onClick={() => onChange(!checked)}
+    >
+      <span className={s.switchThumb} />
+    </button>
+  );
+}
+
 /* ---------- Stepper ---------- */
 export interface StepperProps {
   /** Nom du groupe pour les lecteurs d'écran (ex. « Nombre de personnes »). */

@@ -8,6 +8,7 @@ import { defaultImporter, type RecipeImporter } from '../data/recipeImport';
 import { createImageFinder, type ImageFinder } from '../data/recipeImages';
 import { defaultScanner, type FridgeScanner } from '../data/fridgeScan';
 import { defaultStepVideoFinder, type StepVideoFinder } from '../data/stepVideos';
+import { defaultReminderService, type ReminderService } from '../data/reminders';
 
 export type Sheet =
   /** Choisir le plat d'un créneau du planning. */
@@ -35,6 +36,8 @@ export interface AppState {
   scanner: FridgeScanner;
   /** Vidéo YouTube par étape du mode cuisine (dépendance, non réactive). */
   videos: StepVideoFinder;
+  /** Rappels de repas et widget (dépendance, non réactive). */
+  reminders: ReminderService;
 }
 
 export interface AppActions {
@@ -89,6 +92,7 @@ export function createAppStore(
   images: ImageFinder = createImageFinder(importer),
   scanner: FridgeScanner = defaultScanner(repo.mode, () => repo.getAccessToken()),
   videos: StepVideoFinder = defaultStepVideoFinder(repo.mode, () => repo.getAccessToken()),
+  reminders: ReminderService = defaultReminderService(repo),
 ) {
   let toastSeq = 0;
   /** Recherches de photo déjà lancées cette session (`id` ou `id|urlCassée`). */
@@ -108,7 +112,10 @@ export function createAppStore(
       loading = repo
         .loadAll(user)
         .then((data) => {
-          if (get().user?.id === user.id) set({ ...data, status: 'ready' });
+          if (get().user?.id !== user.id) return;
+          set({ ...data, status: 'ready' });
+          // En arrière-plan : un échec (hors ligne, base non migrée) se règle au prochain démarrage.
+          void reminders.sync(user).catch(() => undefined);
         })
         .catch((e) => set({ status: 'error', error: errMsg(e) }))
         .finally(() => {
@@ -145,6 +152,7 @@ export function createAppStore(
       importer,
       scanner,
       videos,
+      reminders,
 
       async init() {
         unsubscribe?.();
@@ -183,6 +191,9 @@ export function createAppStore(
       },
 
       async signOut() {
+        const user = get().user;
+        // Avant la fin de la session : la suppression de l'abonnement exige d'être connecté.
+        if (user) await reminders.forget(user);
         try {
           await repo.signOut();
         } finally {

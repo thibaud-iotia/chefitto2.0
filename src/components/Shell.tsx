@@ -35,7 +35,7 @@ const LEFT: NavDef[] = [
 ];
 const RIGHT: NavDef[] = [
   { to: '/planning', label: 'Planning', d: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4', also: ['/planning/history'] },
-  { to: '/profile', label: 'Profil', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6 8-6s8 2 8 6', also: [] },
+  { to: '/profile', label: 'Profil', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6 8-6s8 2 8 6', also: ['/profile/reminders'] },
 ];
 
 export function BottomNav() {

@@ -27,6 +27,7 @@ Pour utiliser Supabase en local : copier `.env.example` en `.env.local` et rense
 | `npm run e2e:live` | Tests E2E d'import sur **vraies données** (Marmiton, 750g) — réseau requis |
 | `npm run perf` | Lighthouse CI avec budgets (à lancer après `build`) |
 | `npm run size` | Budget de taille du bundle (après `build`) |
+| `npm run vapid` | Génère les clés des notifications (une seule fois) |
 | `npm run lint` / `npm run typecheck` | Qualité |
 | `node scripts/gen-assets.mjs` | Régénère icônes PWA + `dish.webp` à partir de `dish1.png` |
 
@@ -100,11 +101,32 @@ ou trouvée automatiquement par nom sur Marmiton, via la fonction d'import).
    utilisateurs connectés, 60 recettes/heure/utilisateur (secret optionnel `STEP_VIDEOS_PER_HOUR`).
    Sans clé YouTube, le mode cuisine s'affiche simplement sans vidéo. En dev : `YOUTUBE_API_KEY` (et, en option,
    `STEP_VIDEOS_CLAUDE=1`) dans `.env.local`.
+9. **Rappels de repas (notifications) et widget** :
+
+   1. Ré-exécute `supabase/schema.sql` (SQL editor).
+   2. `npm run vapid` : affiche les clés et les commandes à lancer — secret GitHub `VITE_VAPID_PUBLIC_KEY`, secrets
+      Supabase (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`) et les deux secrets Vault.
+      À faire une seule fois ; ne publie jamais la clé privée.
+   3. Déploie (auto en CI si les secrets Supabase sont présents) :
+
+      ```bash
+      npx supabase functions deploy meal-reminders --project-ref <ref-du-projet> --use-api --no-verify-jwt
+      npx supabase functions deploy today-widget --project-ref <ref-du-projet> --use-api --no-verify-jwt
+      ```
+
+      `--no-verify-jwt` est indispensable (sinon 401) : ces fonctions contrôlent elles-mêmes leur secret.
+   4. SQL editor : exécute `supabase/reminders-cron.sql` (une vérification par minute).
+   5. Pousse sur `main` pour republier l'appli avec la clé publique, puis sur l'iPhone : Profil › Rappels et widget ›
+      « Sur cet appareil » › « Envoyer une notification de test ».
+
+   Rien reçu ? Journaux de la fonction `meal-reminders`, `select * from cron.job_run_details order by start_time desc limit 5;`
+   et `select * from net._http_response order by created desc limit 5;`.
 
 ### 3. GitHub
 
 1. Pousse le code sur la branche `main`.
-2. **Settings › Secrets and variables › Actions** : ajoute `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`.
+2. **Settings › Secrets and variables › Actions** : ajoute `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`
+   (et `VITE_VAPID_PUBLIC_KEY` pour les notifications).
    Optionnel : `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_REF` pour redéployer la fonction d'import à chaque push.
 3. **Settings › Pages › Source** : « GitHub Actions ».
 4. Chaque push sur `main` lance lint → tests → E2E → Lighthouse → déploiement.
@@ -120,6 +142,13 @@ ou trouvée automatiquement par nom sur Marmiton, via la fonction d'import).
 
 L'app s'ouvre alors en plein écran, sans barre d'adresse, et fonctionne hors-ligne pour l'interface
 (les données Supabase nécessitent le réseau).
+
+### 5. Rappels et widget (iPhone)
+
+- **Notifications** : iOS 16.4 ou plus récent, appli ouverte depuis l'icône de l'écran d'accueil (pas un onglet Safari).
+- **Widget** : iOS ne permet pas à une appli web d'en fournir un. Profil › Rappels et widget › « Créer le widget » donne un
+  script à coller dans l'appli gratuite *Scriptable*. Il contient un jeton privé en lecture seule, révocable au même endroit.
+  Toucher le widget ouvre Safari (limite d'iOS : se connecter une fois) ; iOS choisit quand il se rafraîchit.
 
 ## Import de recettes en ligne
 
@@ -148,6 +177,10 @@ supabase/      schéma SQL + RLS
   functions/recipe-import/   Edge Function : proxy de recherche / import (CORS)
   functions/fridge-scan/     Edge Function : détection d'aliments sur photo (Claude vision)
   functions/step-videos/     Edge Function : vidéo YouTube par étape (requêtes Claude + YouTube Data API + cache)
+  functions/meal-reminders/  Edge Function : rappels de repas en notification (Web Push)
+  functions/today-widget/    Edge Function : repas du jour pour le widget Scriptable
+  reminders-cron.sql         déclenchement des rappels (pg_cron)
+  tests/                     schéma SQL testé dans un vrai Postgres (PGlite)
   functions/_shared/         recipeScraper.ts — parsing Marmiton + JSON-LD schema.org, garde-fou SSRF
                              fridgeScan.ts — prompt, sortie structurée, validation, limiteur
                              stepVideos.ts — requêtes, recherche YouTube, cache, sans doublon ; stepVideoQueries.ts — requêtes par Claude (option)

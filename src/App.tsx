@@ -1,6 +1,7 @@
 import { memo, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
+import { PushNavigation } from './components/PushNavigation';
 import { RecipeImage } from './components/RecipeImage';
 import { BottomNav, BottomSheet, Frame, Loader, Toast, type SheetItem } from './components/Shell';
 import { SheetSearch } from './components/SheetSearch';
@@ -22,11 +23,12 @@ import Home from './screens/Home';
 import ImportRecipe from './screens/ImportRecipe';
 import Planning from './screens/Planning';
 import Profile from './screens/Profile';
+import Reminders from './screens/Reminders';
 import Splash from './screens/Splash';
 import Suggestions from './screens/Suggestions';
 import s from './screens/screens.module.css';
 
-const NAV_ROUTES = ['/home', '/fridge', '/planning', '/planning/history', '/profile', '/add', '/add/import', '/suggestions'];
+const NAV_ROUTES = ['/home', '/fridge', '/planning', '/planning/history', '/profile', '/profile/reminders', '/add', '/add/import', '/suggestions'];
 
 export default function App({ demo = false }: { demo?: boolean }) {
   const { status, error, splashSeen, reload, signOut } = useApp(
@@ -83,9 +85,11 @@ export default function App({ demo = false }: { demo?: boolean }) {
         <Route path="/add" element={<AddRecipe />} />
         <Route path="/add/import" element={<ImportRecipe />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/profile/reminders" element={<Reminders />} />
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
       {NAV_ROUTES.includes(pathname) && <BottomNav />}
+      <PushNavigation />
       <SheetHost />
       <Toast />
     </Frame>

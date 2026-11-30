@@ -357,3 +357,46 @@
   color: var(--gray-900);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Switch ---------- */
+.switch {
+  flex: none;
+  position: relative;
+  width: 52px;
+  /* Cible tactile de 44 px ; la piste visible (32 px) est dessinée dessous. */
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 22px;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0;
+  border-radius: 16px;
+  background: var(--gray-500);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.switchOn::before {
+  background: var(--green-500);
+}
+.switchThumb {
+  position: absolute;
+  top: 9px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(20, 20, 28, 0.3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.switchOn .switchThumb {
+  transform: translateX(20px);
+}
+.switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
