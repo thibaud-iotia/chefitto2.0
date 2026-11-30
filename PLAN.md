@@ -90,7 +90,8 @@ Détails : ADR 60-67. Mise en service : voir « Actions manuelles ».
 - [x] Serveur : `webPush.ts`, `mealReminders.ts`, `todayWidget.ts`, Edge Functions, déploiement CI, `npm run vapid`
 - [x] App : écran « Rappels et widget » (Profil), interrupteurs, heures, notification de test, script du widget
 - [x] Tests : SQL (PGlite), chiffrement (RFC), serveur, service worker, script du widget exécuté, écran, E2E (push réel via CDP, axe)
-- [ ] À vérifier sur un vrai iPhone après mise en service (notification reçue, widget affiché)
+- [x] Notification de test reçue sur un vrai iPhone (2026-11-30, après ADR 68)
+- [ ] À vérifier sur un vrai iPhone : rappel automatique à l'heure d'un repas (pg_cron), widget affiché
 
 ## Vidéos du mode cuisine (terminé le 2026-11-20)
 
@@ -279,11 +280,11 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
       (ou secrets `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_REF` pour le déploiement auto en CI).
 - [ ] Planning sur plusieurs semaines : ré-exécuter `supabase/schema.sql` (crée `planned_meals`, y déplace le planning
       actuel vers la semaine en cours). D'ici là l'app reste utilisable, mais seule la semaine en cours est modifiable.
-- [ ] Rappels et widget : `npm run vapid` et suivre ses 3 étapes (secret GitHub, secrets Supabase, Vault), ré-exécuter
-      `supabase/schema.sql`, exécuter `supabase/reminders-cron.sql`, déployer `meal-reminders` et `today-widget` avec
-      `--no-verify-jwt` (auto en CI si secrets Supabase présents). Détails : README.
-- [ ] Notifications : remplacer la valeur d'exemple de `VAPID_SUBJECT` :
-      `npx supabase secrets set --project-ref <ref> VAPID_SUBJECT=https://<user>.github.io/<repo>/` (vraies valeurs)
+- [x] Rappels : clés VAPID (secret GitHub, secrets Supabase), `supabase/schema.sql` ré-exécuté, `meal-reminders` et
+      `today-widget` déployées (auto en CI). Ne pas relancer `npm run vapid` : les abonnements seraient invalidés.
+- [x] Notifications : `VAPID_SUBJECT` d'exemple remplacé par la vraie adresse (2026-11-30)
+- [ ] Rappels automatiques : confirmer que les deux secrets Vault existent et que `supabase/reminders-cron.sql` a été
+      exécuté (`select * from cron.job_run_details order by start_time desc limit 5;`). Détails : README.
 - [x] Vidéos du mode cuisine : créer une clé YouTube Data API v3 (Google Cloud Console), puis
       `npx supabase secrets set YOUTUBE_API_KEY=... --project-ref <ref>`, ré-exécuter `supabase/schema.sql`
       (table `step_videos_cache`) et `npx supabase functions deploy step-videos --project-ref <ref> --use-api`
@@ -354,6 +355,7 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 
 - 2026-11-30 : correction des notifications refusées (contact VAPID d'exemple en production) et du toast trop large
   (ADR 68-69). 666 tests unitaires/intégration, 74 E2E hors réseau verts en séquentiel (iPhone + Android).
+  Déployé (CI verte), notification de test reçue sur iPhone.
 
 ## Pistes V2
 
