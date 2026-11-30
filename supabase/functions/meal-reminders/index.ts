@@ -5,12 +5,14 @@
 //   POST { action: 'test' } + Authorization      → notification de test aux appareils de l'utilisateur
 //     → 200 { sent, failed }   |   4xx/5xx { error }
 //
-// Secrets (« npm run vapid » les génère) : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET
+// Secrets (« npm run vapid » les génère) : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET, VAPID_SUBJECT (contact
+// `https:` ou `mailto:` ; absent ou mal formé : l'URL du projet Supabase)
 // Déploiement : supabase functions deploy meal-reminders --project-ref <ref> --use-api --no-verify-jwt
 // `--no-verify-jwt` : pg_cron n'a pas de JWT. La fonction vérifie elle-même le secret ou le jeton (Supabase Auth).
 
 import { createRateLimiter } from '../_shared/rateLimiter.ts';
 import { handleMealReminders, supabaseReminderStore, supabaseUserVerifier } from '../_shared/mealReminders.ts';
+import { vapidSubject } from '../_shared/webPush.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -23,7 +25,8 @@ const env = (name: string) => Deno.env.get(name) ?? '';
 const supabaseUrl = env('SUPABASE_URL');
 const publicKey = env('VAPID_PUBLIC_KEY');
 const privateKey = env('VAPID_PRIVATE_KEY');
-const subject = env('VAPID_SUBJECT');
+const subject = vapidSubject(env('VAPID_SUBJECT'), supabaseUrl);
+if (subject !== env('VAPID_SUBJECT').trim()) console.warn('meal-reminders: VAPID_SUBJECT absent ou invalide, URL du projet utilisée');
 const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
 const store = supabaseReminderStore(supabaseUrl, serviceKey);
 const verifyUser = supabaseUserVerifier(supabaseUrl, env('SUPABASE_ANON_KEY') || serviceKey);
@@ -47,7 +50,7 @@ Deno.serve(async (req: Request) => {
       { cronSecret: req.headers.get('x-cron-secret'), authorization: req.headers.get('Authorization') },
       {
         store,
-        vapid: publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null,
+        vapid: publicKey && privateKey ? { publicKey, privateKey, subject } : null,
         cronSecret: env('CRON_SECRET') || null,
         verifyUser,
         allowTest: (userId) => tests.take(userId),

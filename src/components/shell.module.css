@@ -215,19 +215,25 @@
 /* ---------- Toast ---------- */
 .toast {
   position: absolute;
-  left: 50%;
+  /* Centré, jamais plus large que l'écran : un message long passe à la ligne. */
+  left: 16px;
+  right: 16px;
+  width: fit-content;
+  margin-inline: auto;
   top: calc(48px + env(safe-area-inset-top, 0px));
-  transform: translateX(-50%);
   background: var(--gray-900);
   color: #fff;
   font-weight: 600;
   font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   padding: 10px 18px;
-  border-radius: 999px;
+  border-radius: 20px;
   box-shadow: var(--shadow-md);
   transition: opacity 0.25s;
   pointer-events: none;
-  white-space: nowrap;
   z-index: 30;
 }
 

@@ -4,12 +4,14 @@ import {
   encryptPayload,
   fromBase64Url,
   isPushEndpoint,
+  isVapidSubject,
   MAX_PAYLOAD,
   sameSecret,
   sendPush,
   sha256Hex,
   toBase64Url,
   vapidAuthorization,
+  vapidSubject,
   type PushTarget,
   type VapidKeys,
 } from './webPush';
@@ -82,6 +84,25 @@ describe('vapidAuthorization', () => {
   });
 });
 
+describe('contact VAPID', () => {
+  it.each(['https://moi.github.io/chefitto/', 'https://exemple.test', 'mailto:moi@exemple.fr'])('accepte %s', (v) => expect(isVapidSubject(v)).toBe(true));
+  it.each([
+    'https://<ton-user>.github.io/<repo>/', // texte d'exemple : Apple répond 403 BadJwtToken
+    'https://moi.github.io/<repo>/',
+    'https://localhost',
+    'http://exemple.test',
+    'mailto:moi',
+    'mailto: moi@exemple.fr',
+    'moi@exemple.fr',
+    '',
+  ])('refuse « %s »', (v) => expect(isVapidSubject(v)).toBe(false));
+  it('invalide : remplacé par l’adresse de repli', () => {
+    expect(vapidSubject(' mailto:moi@exemple.fr\n', 'https://p.supabase.co')).toBe('mailto:moi@exemple.fr');
+    expect(vapidSubject('https://<ton-user>.github.io/<repo>/', 'https://p.supabase.co')).toBe('https://p.supabase.co');
+    expect(vapidSubject('', 'https://p.supabase.co')).toBe('https://p.supabase.co');
+  });
+});
+
 describe('isPushEndpoint', () => {
   it.each([
     'https://web.push.apple.com/x',
@@ -120,7 +141,7 @@ describe('sendPush', () => {
 
   it('refus ou coupure : échec, sans divulguer l’adresse de l’appareil', async () => {
     const refused = await sendPush(TARGET, 'x', keys, { ttl: 1, fetchImpl: respond(403, '{"reason":"BadJwtToken"}') });
-    expect(refused).toEqual({ outcome: 'failed', reason: 'web.push.apple.com 403 {"reason":"BadJwtToken"}' });
+    expect(refused).toEqual({ outcome: 'failed', status: 403, reason: 'web.push.apple.com 403 {"reason":"BadJwtToken"}' });
     const cut = await sendPush(TARGET, 'x', keys, { ttl: 1, fetchImpl: vi.fn(async () => Promise.reject(new Error('réseau'))) });
     expect(cut).toEqual({ outcome: 'failed', reason: 'réseau' });
     expect(JSON.stringify([refused, cut])).not.toContain('secret-device');

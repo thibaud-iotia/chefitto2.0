@@ -167,9 +167,13 @@ describe('action « test » (appli)', () => {
     store.subscriptions.mockResolvedValue([]);
     expect((await test()).status).toBe(404);
   });
-  it('refusé par le service de push : 502', async () => {
-    statuses[device(1).endpoint] = 403;
-    expect((await test()).status).toBe(502);
+  it.each([
+    [403, 'Notifications mal configurées sur le serveur : votre téléphone n’est pas en cause.'],
+    [503, 'Service de notifications indisponible : réessayez plus tard.'],
+    [410, 'Abonnement expiré : désactivez puis réactivez les notifications.'],
+  ])('réponse %i du service de push : 502, avec quoi faire', async (status, error) => {
+    statuses[device(1).endpoint] = status;
+    expect(await test()).toEqual({ status: 502, body: { error } });
   });
 });
 

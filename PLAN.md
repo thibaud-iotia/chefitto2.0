@@ -79,6 +79,8 @@ via « Ajouter à l'écran d'accueil » (pas de compte Apple Developer).
 | 65 | `public/push-sw.js` ajouté au service worker généré (`workbox.importScripts`) ; toujours une notification, même si le contenu est illisible ; ouvre seulement des routes connues | Garde `generateSW`. iOS retire l'autorisation après des push silencieux. |
 | 66 | **Widget = script Scriptable** (iPhone) : une PWA ne peut pas fournir de widget. Jeton 256 bits propre au widget, en en-tête, **seule l'empreinte SHA-256 est en base**, révocable, lecture des repas à ± 1 jour seulement ; script affiché une fois ; dernière réponse du jour gardée hors réseau | Choix validé. Limite iOS : toucher le widget ouvre **Safari**, pas l'appli installée (s'y connecter une fois) ; iOS décide du moment du rafraîchissement. |
 | 67 | **SQL testé dans un vrai Postgres** (PGlite, `supabase/tests`) avec rôles, privilèges par défaut et `auth.uid()` de Supabase | Fuseaux, RLS et droits ne se simulent pas. |
+| 68 | **`VAPID_SUBJECT` validé côté serveur** (`vapidSubject`), repli sur l'URL du projet Supabase ; `npm run vapid` remplit lui-même contact et projet (dépôt git, projet lié). Erreur du test selon la cause : abonnement expiré (404 / 410), serveur mal configuré (401 / 403), service indisponible | La valeur d'exemple `https://<ton-user>.github.io/<repo>/` était en production : Apple répondait 403 `BadJwtToken` à tous les envois, et l'appli accusait à tort le téléphone. |
+| 69 | **Toast borné à l'écran** (16 px de marge, retour à la ligne) et affiché 60 ms par caractère (1,8 s au moins) | `white-space: nowrap` : un message long débordait et disparaissait avant d'être lu. |
 
 ## Rappels de repas et widget (code terminé le 2026-11-30)
 
@@ -280,6 +282,8 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 - [ ] Rappels et widget : `npm run vapid` et suivre ses 3 étapes (secret GitHub, secrets Supabase, Vault), ré-exécuter
       `supabase/schema.sql`, exécuter `supabase/reminders-cron.sql`, déployer `meal-reminders` et `today-widget` avec
       `--no-verify-jwt` (auto en CI si secrets Supabase présents). Détails : README.
+- [ ] Notifications : remplacer la valeur d'exemple de `VAPID_SUBJECT` :
+      `npx supabase secrets set --project-ref <ref> VAPID_SUBJECT=https://<user>.github.io/<repo>/` (vraies valeurs)
 - [x] Vidéos du mode cuisine : créer une clé YouTube Data API v3 (Google Cloud Console), puis
       `npx supabase secrets set YOUTUBE_API_KEY=... --project-ref <ref>`, ré-exécuter `supabase/schema.sql`
       (table `step_videos_cache`) et `npx supabase functions deploy step-videos --project-ref <ref> --use-api`
@@ -347,6 +351,9 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 
 - 2026-11-30 : rappels de repas en notification et widget iPhone Scriptable (ADR 60-67). 652 tests unitaires/intégration
   (97,5 % lignes), 72 E2E hors réseau verts en séquentiel (iPhone + Android). JS initial 120,8 KiB / 130.
+
+- 2026-11-30 : correction des notifications refusées (contact VAPID d'exemple en production) et du toast trop large
+  (ADR 68-69). 666 tests unitaires/intégration, 74 E2E hors réseau verts en séquentiel (iPhone + Android).
 
 ## Pistes V2
 

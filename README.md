@@ -106,7 +106,7 @@ ou trouvée automatiquement par nom sur Marmiton, via la fonction d'import).
    1. Ré-exécute `supabase/schema.sql` (SQL editor).
    2. `npm run vapid` : affiche les clés et les commandes à lancer — secret GitHub `VITE_VAPID_PUBLIC_KEY`, secrets
       Supabase (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`) et les deux secrets Vault.
-      À faire une seule fois ; ne publie jamais la clé privée.
+      À faire une seule fois ; ne publie jamais la clé privée. `VAPID_SUBJECT` (contact) est déduit du dépôt GitHub.
    3. Déploie (auto en CI si les secrets Supabase sont présents) :
 
       ```bash
@@ -119,7 +119,7 @@ ou trouvée automatiquement par nom sur Marmiton, via la fonction d'import).
    5. Pousse sur `main` pour republier l'appli avec la clé publique, puis sur l'iPhone : Profil › Rappels et widget ›
       « Sur cet appareil » › « Envoyer une notification de test ».
 
-   Rien reçu ? Journaux de la fonction `meal-reminders`, `select * from cron.job_run_details order by start_time desc limit 5;`
+   Rien reçu ? `403 BadJwtToken` dans les journaux = clés ou `VAPID_SUBJECT` incorrects. Journaux de la fonction `meal-reminders`, `select * from cron.job_run_details order by start_time desc limit 5;`
    et `select * from net._http_response order by created desc limit 5;`.
 
 ### 3. GitHub

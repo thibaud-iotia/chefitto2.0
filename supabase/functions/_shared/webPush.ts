@@ -124,6 +124,24 @@ export async function encryptPayload(payload: string, target: Pick<PushTarget, '
   return concat(header, serverPublic, cipher);
 }
 
+/** Contact VAPID bien formé. Apple répond 403 `BadJwtToken` à **tous** les envois sinon (ex. texte d'exemple non remplacé). */
+export function isVapidSubject(value: string): boolean {
+  if (/[<>\s]/.test(value)) return false;
+  if (value.startsWith('mailto:')) return /^mailto:[^@]+@[^@]+\.[^@.]+$/.test(value);
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname.includes('.');
+  } catch {
+    return false;
+  }
+}
+
+/** Contact configuré s'il est valide, sinon `fallback` : une faute de frappe ne doit pas couper toutes les notifications. */
+export function vapidSubject(configured: string, fallback: string): string {
+  const value = configured.trim();
+  return isVapidSubject(value) ? value : fallback;
+}
+
 /** Durée de validité des jetons VAPID (Apple refuse au-delà de 24 h). */
 const VAPID_TTL_S = 12 * 60 * 60;
 
@@ -151,9 +169,9 @@ export interface SendOptions {
 /**
  * - `sent` : acceptée par le service de push ;
  * - `gone` : abonnement expiré ou révoqué, à supprimer ;
- * - `failed` : refus ou erreur passagère.
+ * - `failed` : refus ou erreur passagère (`status` absent : pas de réponse).
  */
-export type SendResult = { outcome: 'sent' | 'gone' } | { outcome: 'failed'; reason: string };
+export type SendResult = { outcome: 'sent' | 'gone' } | { outcome: 'failed'; reason: string; status?: number };
 
 export async function sendPush(target: PushTarget, payload: string, keys: VapidKeys, opts: SendOptions): Promise<SendResult> {
   if (!isPushEndpoint(target.endpoint)) return { outcome: 'gone' };
@@ -176,7 +194,7 @@ export async function sendPush(target: PushTarget, payload: string, keys: VapidK
     if (res.status === 404 || res.status === 410) return { outcome: 'gone' };
     // Jamais l'adresse complète dans les journaux : c'est un secret de l'appareil.
     const detail = (await res.text().catch(() => '')).slice(0, 200);
-    return { outcome: 'failed', reason: `${new URL(target.endpoint).hostname} ${res.status} ${detail}`.trim() };
+    return { outcome: 'failed', status: res.status, reason: `${new URL(target.endpoint).hostname} ${res.status} ${detail}`.trim() };
   } catch (e) {
     return { outcome: 'failed', reason: e instanceof Error ? e.message : String(e) };
   }

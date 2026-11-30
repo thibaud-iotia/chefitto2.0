@@ -89,7 +89,9 @@ async function notify(targets: PushTarget[], message: PushMessage, ttl: number, 
     }),
   );
   const count = (o: SendResult['outcome']) => results.filter((r) => r.outcome === o).length;
-  return { sent: count('sent'), failed: count('failed') };
+  // 401 / 403 : jeton VAPID refusé, donc clés ou contact du serveur à corriger (le téléphone n'y peut rien).
+  const misconfigured = results.some((r) => r.outcome === 'failed' && (r.status === 401 || r.status === 403));
+  return { sent: count('sent'), failed: count('failed'), misconfigured };
 }
 
 async function sendDue(vapid: VapidKeys, deps: ReminderDeps): Promise<ReminderResult> {
@@ -108,14 +110,21 @@ async function sendDue(vapid: VapidKeys, deps: ReminderDeps): Promise<ReminderRe
   };
 }
 
+/** Aucun appareil joint : dit quoi faire selon la cause. */
+function testFailure(failed: number, misconfigured: boolean): string {
+  if (failed === 0) return 'Abonnement expiré : désactivez puis réactivez les notifications.';
+  if (misconfigured) return 'Notifications mal configurées sur le serveur : votre téléphone n’est pas en cause.';
+  return 'Service de notifications indisponible : réessayez plus tard.';
+}
+
 async function sendTest(authorization: string | null, vapid: VapidKeys, deps: ReminderDeps): Promise<ReminderResult> {
   const userId = await deps.verifyUser(authorization);
   if (!userId) return { status: 401, body: { error: 'Connectez-vous pour tester les notifications' } };
   if (!deps.allowTest(userId)) return { status: 429, body: { error: 'Trop de tests : réessayez plus tard.' } };
   const targets = await deps.store.subscriptions(userId);
   if (targets.length === 0) return { status: 404, body: { error: 'Aucun appareil abonné : réactivez les notifications.' } };
-  const { sent, failed } = await notify(targets, TEST_MESSAGE, TEST_TTL_S, vapid, deps);
-  if (sent === 0) return { status: 502, body: { error: 'Notification refusée par le service de push : réactivez les notifications.' } };
+  const { sent, failed, misconfigured } = await notify(targets, TEST_MESSAGE, TEST_TTL_S, vapid, deps);
+  if (sent === 0) return { status: 502, body: { error: testFailure(failed, misconfigured) } };
   return { status: 200, body: { sent, failed } };
 }
 

@@ -169,13 +169,16 @@ const SheetItems = memo(function SheetItems({ items }: { items: SheetItem[] }) {
 
 export const TOAST_MS = 1800;
 
-/** Affiche le dernier message du store pendant TOAST_MS. Région live pour les lecteurs d'écran. Mémoïsé : ignore la navigation. */
+/** Un message long reste affiché le temps de le lire. */
+const toastDuration = (text: string) => Math.max(TOAST_MS, text.length * 60);
+
+/** Affiche le dernier message du store pendant TOAST_MS ou plus. Région live pour les lecteurs d'écran. Mémoïsé : ignore la navigation. */
 export const Toast = memo(function Toast() {
   const toast = useApp((st) => st.toast);
   const [hiddenId, setHiddenId] = useState<number | null>(null);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setHiddenId(toast.id), TOAST_MS);
+    const t = setTimeout(() => setHiddenId(toast.id), toastDuration(toast.text));
     return () => clearTimeout(t);
   }, [toast]);
   const visible = !!toast && hiddenId !== toast.id;

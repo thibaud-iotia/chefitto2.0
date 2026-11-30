@@ -76,6 +76,29 @@ test('rappels : activer, régler l’heure, tester, persistance, déconnexion, m
   expect(await page.evaluate(() => [localStorage.getItem('e2e:push'), localStorage.getItem('chefitto:push-user')])).toEqual([null, null]);
 });
 
+test('message d’erreur long : lisible en entier, sans dépasser de l’écran', async ({ page }) => {
+  await stubPush(page);
+  const error = 'Notifications mal configurées sur le serveur : votre téléphone n’est pas en cause.';
+  await page.context().route('**/api/meal-reminders', (route) => route.fulfill({ status: 502, json: { error } }));
+  await page.setViewportSize({ width: 320, height: 640 }); // le plus petit iPhone
+  await login(page);
+  await page.getByRole('link', { name: 'Profil', exact: true }).click();
+  await page.getByRole('link', { name: /Rappels et widget/ }).click();
+  await page.getByRole('switch', { name: 'Notifications sur cet appareil' }).click();
+  await page.getByRole('button', { name: 'Envoyer une notification de test' }).click();
+
+  const toast = page.getByRole('status').filter({ hasText: error });
+  await expect(toast).toBeVisible();
+  const box = (await toast.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(16);
+  expect(box.x + box.width).toBeLessThanOrEqual(320 - 16);
+  expect(await toast.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(Math.abs(box.x + box.width / 2 - 160)).toBeLessThanOrEqual(1); // centré
+  // Affiché assez longtemps pour être lu.
+  await page.waitForTimeout(3000);
+  await expect(toast).toBeVisible();
+});
+
 test('widget : créer le script, le copier, le désactiver, sans débordement, axe', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 393, height: 852 });
