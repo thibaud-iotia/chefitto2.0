@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../store/storeContext';
-import { useSwipeToClose } from './hooks';
+import { useKeyboardInset, useSwipeToClose } from './hooks';
 import { NavIcon, Plus } from './icons';
 import s from './shell.module.css';
 
@@ -79,6 +79,7 @@ export function BottomSheet({
   items,
   onClose,
   header,
+  search,
 }: {
   open: boolean;
   title: string;
@@ -86,10 +87,19 @@ export function BottomSheet({
   onClose: () => void;
   /** Contenu fixe entre le titre et la liste (ex. choix de la semaine). */
   header?: ReactNode;
+  /** Liste filtrée par une recherche (champ fourni dans `header`) : `query` saisie, `status` = résultat à annoncer. */
+  search?: { query: string; status: string };
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const query = search?.query;
   const scrimRef = useRef<HTMLDivElement>(null);
   useSwipeToClose(ref, scrimRef, open, onClose);
+  useKeyboardInset(ref, open && !!search);
+  // Nouvelle recherche : les résultats se lisent depuis le premier.
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [query]);
   useEffect(() => {
     if (!open) return;
     // preventScroll : la feuille est encore hors écran (translateY) au moment du focus ;
@@ -112,7 +122,7 @@ export function BottomSheet({
       />
       <div
         ref={ref}
-        className={s.sheet}
+        className={`${s.sheet} ${search ? s.sheetTall : ''}`}
         style={{ transform: `translateY(${open ? '0' : '110%'})`, visibility: open ? 'visible' : 'hidden' }}
         role="dialog"
         aria-modal="true"
@@ -122,28 +132,38 @@ export function BottomSheet({
         <div className={s.grabber} />
         <h2 className={s.sheetTitle}>{title}</h2>
         {header}
-        <div className={s.sheetList} data-sheet-scroll>
-          {items.map((o) => (
-            <button
-              key={o.key}
-              type="button"
-              className={`${s.sheetItem} ${o.media ? s.sheetItemMedia : ''} ${o.selected ? s.sheetItemOn : ''}`}
-              onClick={o.onPick}
-            >
-              {o.media}
-              <span className={s.sheetItemLabel}>{o.label}</span>
-              {o.sub && (
-                <span className={s.sheetItemSub} style={o.subColor ? { color: o.subColor } : undefined}>
-                  {o.sub}
-                </span>
-              )}
-            </button>
-          ))}
+        {search && (
+          <p className={items.length ? 'sr-only' : s.sheetEmpty} aria-live="polite" data-testid="sheet-search-status">
+            {search.status}
+          </p>
+        )}
+        <div ref={listRef} className={s.sheetList} data-sheet-scroll>
+          <SheetItems items={items} />
         </div>
       </div>
     </>
   );
 }
+
+/** Mémoïsé : la frappe dans la recherche ne redessine la liste que lorsque les résultats changent. */
+const SheetItems = memo(function SheetItems({ items }: { items: SheetItem[] }) {
+  return items.map((o) => (
+    <button
+      key={o.key}
+      type="button"
+      className={`${s.sheetItem} ${o.media ? s.sheetItemMedia : ''} ${o.selected ? s.sheetItemOn : ''}`}
+      onClick={o.onPick}
+    >
+      {o.media}
+      <span className={s.sheetItemLabel}>{o.label}</span>
+      {o.sub && (
+        <span className={s.sheetItemSub} style={o.subColor ? { color: o.subColor } : undefined}>
+          {o.sub}
+        </span>
+      )}
+    </button>
+  ));
+});
 
 export const TOAST_MS = 1800;
 

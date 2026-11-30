@@ -76,6 +76,24 @@ test('accueil : recherche, filtres et favoris restent réactifs avec 300 recette
   expect(slowest).toBeLessThan(INP_GOOD_MS);
 });
 
+test('planning : rechercher un plat reste réactif avec 300 recettes', async ({ page }) => {
+  await page.getByRole('link', { name: 'Planning', exact: true }).click();
+  await page.getByRole('button', { name: /^Choisir le repas/ }).first().click();
+  const sheet = page.getByRole('dialog');
+  const search = sheet.getByRole('searchbox');
+  await expect(search).toBeVisible();
+  await page.waitForTimeout(1000); // ouverture de la feuille hors mesure
+  await startMeasuring(page);
+  await search.pressSequentially('tomate', { delay: 80 });
+  await expect(sheet.getByRole('button', { name: /% frigo/ }).first()).toContainText(/tomate/i);
+  await sheet.getByRole('button', { name: 'Effacer la recherche' }).click();
+  await expect(sheet.getByRole('button', { name: /% frigo/ })).toHaveCount(300);
+
+  const slowest = await slowestInteraction(page);
+  report(slowest);
+  expect(slowest).toBeLessThan(INP_GOOD_MS);
+});
+
 test('frigo : saisie et ajout réactifs', async ({ page }) => {
   await page.getByRole('link', { name: 'Frigo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mon frigo' })).toBeVisible();

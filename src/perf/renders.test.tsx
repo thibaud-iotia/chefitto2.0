@@ -106,6 +106,17 @@ describe('Planning', () => {
     expect(new Set(drawn(44)).size).toBe(12);
   });
 
+  it('rechercher un plat ne redessine ni le créneau ni les vignettes qui restent', async () => {
+    const { user, store } = await setup('/planning');
+    await act(() => store.getState().setPlanEntry(toIsoDate(), 0, 'r4'));
+    await user.click(screen.getByRole('button', { name: /Changer le repas/ }));
+    reset();
+    await user.type(screen.getByRole('searchbox'), 'n°1');
+    // r1, r10, r11 restent affichées.
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getAllByRole('button', { name: /% frigo/ })).toHaveLength(3));
+    expect(renders.images).toEqual([]);
+  });
+
   it('feuille fermée : modifier le frigo ne redessine rien dans le planning', async () => {
     const { store } = await setup('/planning');
     await act(() => store.getState().setPlanEntry(toIsoDate(), 0, 'r4'));

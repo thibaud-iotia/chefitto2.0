@@ -555,6 +555,64 @@ test('appui long sur une carte : sélectionner, modifier, supprimer (persistant)
   await expect(page.getByRole('link', { name: 'Veggie tomato mix' })).toHaveCount(0);
 });
 
+test('planning : rechercher un plat, au-dessus du clavier, feuille stable, axe', async ({ page }) => {
+  await setToday(page, '2026-11-16');
+  await login(page);
+  await page.setViewportSize({ width: 393, height: 852 }); // iPhone 16
+  await page.getByRole('link', { name: 'Planning', exact: true }).click();
+  await page.getByRole('button', { name: /^Choisir le repas/ }).first().click();
+  const sheet = page.getByRole('dialog');
+  const input = sheet.getByRole('searchbox', { name: 'Rechercher une recette' });
+  const dishes = sheet.getByRole('button', { name: /% frigo/ });
+  await expect(input).toBeVisible();
+  await expect(input).not.toBeFocused(); // le clavier ne s'ouvre pas tout seul
+  await page.waitForTimeout(400); // fin de l'animation d'ouverture
+  const axe = async () => {
+    const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(res.violations, JSON.stringify(res.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 2)).toEqual([]);
+  };
+  const before = (await input.boundingBox())!;
+
+  await input.fill('TRUITE saumonee');
+  await expect(dishes).toHaveCount(1);
+  // La feuille ne rétrécit pas avec la liste : le champ reste en place, dans la moitié haute (clavier en bas).
+  expect((await input.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  expect(before.y + before.height).toBeLessThan(852 / 2);
+  const clear = sheet.getByRole('button', { name: 'Effacer la recherche' });
+  const box = (await clear.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await axe();
+
+  await input.fill('quiche');
+  await expect(sheet.getByText('Aucune recette pour « quiche ».')).toBeVisible();
+  await axe();
+  await clear.click();
+  await expect(dishes).toHaveCount(8);
+  await expect(input).toBeFocused();
+
+  // Clavier simulé (Chromium sans écran n'en ouvre pas) : le dernier plat reste atteignable au-dessus.
+  await page.evaluate(() => {
+    const vv = window.visualViewport!;
+    Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - 336 });
+    vv.dispatchEvent(new Event('resize'));
+  });
+  await dishes.last().scrollIntoViewIfNeeded();
+  const last = (await dishes.last().boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(852 - 336);
+
+  await input.fill('truite');
+  await expect(dishes).toHaveCount(1);
+  await dishes.first().click();
+  await expect(page.getByTestId('slot-0')).toContainText('Truite saumonée');
+  await expect(sheet).toBeHidden();
+
+  // Rouverte : recherche vide.
+  await page.getByRole('button', { name: /^Choisir le repas/ }).first().click();
+  await expect(input).toHaveValue('');
+  await expect(dishes).toHaveCount(8);
+});
+
 test('planning : vignettes dans le choix du plat ; glisser la feuille vers le bas la ferme', async ({ page }) => {
   await setToday(page, '2026-11-16');
   await login(page);

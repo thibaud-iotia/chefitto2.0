@@ -69,6 +69,7 @@ via « Ajouter à l'écran d'accueil » (pas de compte Apple Developer).
 | 55 | E2E : `/api/step-videos` simulé **sur le contexte** (503 par défaut, `stubStepVideos`) ; le test vidéo bloque le service worker (`serviceWorkers: 'block'`) | Une fois le SW actif, `page.route` ne voit plus la requête, et le corps d'un POST passé par le SW n'est pas lisible par Playwright (le test restait bloqué au hasard). Les parcours n'appellent jamais YouTube ni Claude, même avec des clés dans `.env.local`. |
 | 56 | **Historique** (`#/planning/history`, ouvert depuis le bas du planning) : repas d'avant aujourd'hui groupés par semaine, la plus récente en haut (`mealHistory`), année affichée si ce n'est pas celle en cours ; toucher un plat ouvre la fiche, « Planifier » ouvre la feuille existante. 12 semaines, puis « Semaines plus anciennes » (le focus suit) ; défilement et semaines dépliées retrouvés au retour d'une fiche (par `location.key`, en mémoire). Recette supprimée = retirée de l'historique (inchangé) | Choix validés. L'historique n'avait pas de limite, mais se parcourait semaine par semaine et jour par jour : impossible de s'en inspirer d'un coup d'œil. Aucune migration SQL. |
 | 57 | **Planning chargé par pages de 1000** (`PLAN_PAGE`, trié par date décroissante puis repas) jusqu'à une page incomplète | PostgREST tronque à 1000 lignes **sans erreur** : au-delà de 71 semaines complètes, des repas (passés ou à venir) auraient disparu. |
+| 58 | **Recherche dans le choix du plat** (`SheetSearch`, feuille « Choisir » / « Changer ») : sur le **nom**, même règle que l'accueil (`filterRecipes`) ; pas de focus automatique ; recherche vidée à chaque ouverture (liée à l'objet `sheet`) ; « Retirer ce repas » masqué pendant la recherche ; Entrée replie le clavier, Échap efface puis ferme ; nombre de résultats annoncé (`aria-live`). Feuille à **hauteur fixe** (88 %) et hauteur du clavier réservée en bas (`useKeyboardInset`, `visualViewport`) | Parcourir toutes les recettes une à une ne tient pas au-delà de quelques-unes. Ancrée en bas, une feuille qui rétrécit avec les résultats ferait descendre le champ sous le clavier ; iOS et Android recouvrent la page sans la redimensionner. |
 
 ## Vidéos du mode cuisine (terminé le 2026-11-20)
 
@@ -106,6 +107,14 @@ Détails : ADR 48-50.
 | Interaction la plus lente, accueil, 300 recettes, CPU ×4 | 232 ms | 48 ms |
 | Interaction la plus lente, frigo (saisie + ajout), CPU ×4 | 280 ms | 48 ms |
 | JS initial (gzip) | 111,4 KiB | 112,0 KiB |
+
+## Recherche dans le choix du plat (terminé le 2026-11-30)
+
+Détails : ADR 58.
+
+- [x] Champ de recherche dans la feuille « Choisir » du planning (liste mémoïsée, filtre différé)
+- [x] Feuille à hauteur fixe, hauteur du clavier virtuel réservée
+- [x] Tests : 9 d'écran, 1 de rendus, 1 parcours E2E (393 px, clavier simulé, axe), 1 E2E de réactivité (300 recettes)
 
 ## Historique des repas (terminé le 2026-11-30)
 
@@ -295,6 +304,9 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 - 2026-11-30 : historique des repas (ADR 56-57). Liste par semaine depuis le planning, « Planifier » en un geste ;
   planning lu par pages (plus de troncature à 1000 repas). 429 tests unitaires/intégration, 54 E2E hors réseau verts
   (iPhone + Android). JS initial 114,1 KiB / 130.
+
+- 2026-11-30 : recherche d'un plat dans le planning (ADR 58). 439 tests unitaires/intégration, 56 E2E hors réseau verts
+  en séquentiel (iPhone + Android), 3 E2E perf (recherche : 32 ms, 300 recettes, CPU ×4). JS initial 114,8 KiB / 130.
 
 ## Pistes V2
 

@@ -172,3 +172,30 @@ export function useSwipeToClose(
     };
   }, [sheet, scrim, open]);
 }
+
+/**
+ * Hauteur de `el` recouverte par le clavier virtuel, dans sa variable CSS `--keyboard-inset`. Sur iOS et Android,
+ * le clavier rétrécit la zone visible (`visualViewport`), pas la page : sans ça, le bas de la liste reste dessous.
+ */
+export function useKeyboardInset(el: RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    const node = el.current;
+    const vv = window.visualViewport;
+    if (!node || !vv || !active) return;
+    const update = () => {
+      // Le bas du cadre, pas de la feuille : celle-ci se déplace (ouverture, glissement).
+      const bottom = node.parentElement?.getBoundingClientRect().bottom ?? window.innerHeight;
+      // Zoom à deux doigts : la zone visible rétrécit aussi, sans clavier.
+      const inset = vv.scale > 1.01 ? 0 : Math.max(0, Math.round(bottom - vv.offsetTop - vv.height));
+      node.style.setProperty('--keyboard-inset', `${inset}px`);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      node.style.removeProperty('--keyboard-inset');
+    };
+  }, [el, active]);
+}

@@ -413,6 +413,140 @@ describe('Planning', () => {
     swipe(item, 300, 450);
     expect(store.getState().sheet).not.toBeNull();
   });
+
+  describe('recherche dans le choix du plat', () => {
+    async function openPick() {
+      const app = await renderApp({ route: '/planning' });
+      await app.user.click(screen.getAllByRole('button', { name: /^Choisir/ })[0]!);
+      const sheet = screen.getByRole('dialog');
+      return { ...app, sheet, input: within(sheet).getByRole('searchbox', { name: 'Rechercher une recette' }) };
+    }
+    const dishes = (sheet: HTMLElement) => within(sheet).queryAllByRole('button', { name: /% frigo/ });
+    const status = () => screen.getByTestId('sheet-search-status');
+
+    it('filtre sans accents ni casse, annonce le nombre de résultats, puis planifie le plat trouvé', async () => {
+      const { user, store, sheet, input } = await openPick();
+      expect(input).not.toHaveFocus(); // pas de clavier à l'ouverture
+      expect(dishes(sheet)).toHaveLength(SEED_RECIPES.length);
+      expect(status()).toBeEmptyDOMElement();
+
+      await user.type(input, 'SALADE');
+      await waitFor(() => expect(dishes(sheet)).toHaveLength(2));
+      expect(status()).toHaveTextContent('2 recettes');
+      await user.type(input, ' de legumes ');
+      await waitFor(() => expect(dishes(sheet)).toHaveLength(1));
+      expect(status()).toHaveTextContent(/^1 recette$/);
+
+      await user.click(within(sheet).getByRole('button', { name: /Salade de légumes/ }));
+      expect(within(screen.getByTestId('slot-0')).getByText('Salade de légumes')).toBeInTheDocument();
+      expect(store.getState().sheet).toBeNull();
+    });
+
+    it('aucun résultat : message ; « Effacer » rend toute la liste et le focus', async () => {
+      const { user, sheet, input } = await openPick();
+      expect(within(sheet).queryByRole('button', { name: 'Effacer la recherche' })).not.toBeInTheDocument();
+      await user.type(input, 'zzz');
+      expect(await within(sheet).findByText('Aucune recette pour « zzz ».')).toBeVisible();
+      expect(dishes(sheet)).toHaveLength(0);
+
+      await user.click(within(sheet).getByRole('button', { name: 'Effacer la recherche' }));
+      await waitFor(() => expect(dishes(sheet)).toHaveLength(SEED_RECIPES.length));
+      expect(input).toHaveValue('');
+      expect(input).toHaveFocus();
+    });
+
+    it('des espaces seuls ne filtrent pas', async () => {
+      const { user, sheet, input } = await openPick();
+      await user.type(input, '   ');
+      expect(dishes(sheet)).toHaveLength(SEED_RECIPES.length);
+      expect(status()).toBeEmptyDOMElement();
+    });
+
+    it('« Retirer ce repas » est masqué pendant la recherche', async () => {
+      const { user, store, sheet, input } = await openPick();
+      await user.click(dishes(sheet)[0]!);
+      expect(Object.keys(store.getState().plan)).toHaveLength(1);
+      expect(input).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /^Changer/ }));
+      const remove = () => within(screen.getByRole('dialog')).queryByRole('button', { name: 'Retirer ce repas' });
+      expect(remove()).toBeInTheDocument();
+      await user.type(screen.getByRole('searchbox'), 'mousse');
+      await waitFor(() => expect(remove()).not.toBeInTheDocument());
+      await user.clear(screen.getByRole('searchbox'));
+      await waitFor(() => expect(remove()).toBeInTheDocument());
+    });
+
+    it('Entrée replie le clavier ; Échap efface la recherche puis ferme la feuille', async () => {
+      const { user, store, sheet, input } = await openPick();
+      await user.type(input, 'mousse{Enter}');
+      expect(input).not.toHaveFocus();
+      await waitFor(() => expect(dishes(sheet)).toHaveLength(1));
+      expect(store.getState().sheet).not.toBeNull();
+
+      await user.click(input);
+      await user.keyboard('{Escape}');
+      expect(input).toHaveValue('');
+      expect(store.getState().sheet).not.toBeNull();
+      await user.keyboard('{Escape}');
+      expect(store.getState().sheet).toBeNull();
+    });
+
+    it('rouvrir la feuille repart d’une recherche vide', async () => {
+      const { user, sheet, input } = await openPick();
+      await user.type(input, 'mousse');
+      await waitFor(() => expect(dishes(sheet)).toHaveLength(1));
+      await user.click(screen.getByTestId('sheet-scrim'));
+      await user.click(screen.getAllByRole('button', { name: /^Choisir/ })[1]!);
+      expect(screen.getByRole('searchbox')).toHaveValue('');
+      expect(dishes(screen.getByRole('dialog'))).toHaveLength(SEED_RECIPES.length);
+    });
+
+    it('une nouvelle recherche revient en haut de la liste', async () => {
+      const { user, sheet, input } = await openPick();
+      const list = dishes(sheet)[0]!.closest<HTMLElement>('[data-sheet-scroll]')!;
+      list.scrollTop = 120;
+      await user.type(input, 's');
+      expect(list.scrollTop).toBe(0);
+    });
+
+    it('sans recette, ou pour « Planifier » depuis la fiche : pas de recherche', async () => {
+      const { user, store, unmount } = await renderApp({ route: '/planning', data: { recipes: [] } });
+      await user.click(screen.getAllByRole('button', { name: /^Choisir/ })[0]!);
+      expect(store.getState().sheet).not.toBeNull();
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+      unmount();
+
+      const { store: other } = await renderApp({ route: '/planning' });
+      act(() => other.getState().openSheet({ type: 'plan', recipeId: other.getState().recipes[0]!.id }));
+      expect(within(screen.getByRole('dialog')).queryByRole('searchbox')).not.toBeInTheDocument();
+    });
+
+    it('clavier virtuel : sa hauteur est réservée en bas de la feuille, pas lors d’un zoom', async () => {
+      const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+      vi.stubGlobal('visualViewport', vv);
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ bottom: window.innerHeight } as DOMRect);
+      try {
+        const { user, sheet } = await openPick();
+        const inset = () => sheet.style.getPropertyValue('--keyboard-inset');
+        expect(inset()).toBe('0px');
+        vv.height = window.innerHeight - 300;
+        vv.dispatchEvent(new Event('resize'));
+        expect(inset()).toBe('300px');
+        vv.offsetTop = 40; // iOS décale la zone visible
+        vv.dispatchEvent(new Event('scroll'));
+        expect(inset()).toBe('260px');
+        vv.scale = 2;
+        vv.dispatchEvent(new Event('resize'));
+        expect(inset()).toBe('0px');
+        await user.click(screen.getByTestId('sheet-scrim'));
+        expect(inset()).toBe('');
+      } finally {
+        rect.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 });
 
 describe('Historique', () => {

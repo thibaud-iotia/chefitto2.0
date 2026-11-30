@@ -1,11 +1,12 @@
-import { memo, useCallback, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { RecipeImage } from './components/RecipeImage';
 import { BottomNav, BottomSheet, Frame, Loader, Toast, type SheetItem } from './components/Shell';
+import { SheetSearch } from './components/SheetSearch';
 import { WeekNav } from './components/WeekNav';
 import { formatDayMedium, formatDayShort, lastPlannableWeek, toIsoDate, weekDates, weekStart, type IsoDate } from './domain/calendar';
-import { matchPct, planKey } from './domain/logic';
+import { filterRecipes, matchPct, planKey } from './domain/logic';
 import { MEALS, type FridgeItem, type Plan, type Recipe } from './domain/types';
 import type { AppActions, Sheet } from './store/appStore';
 import { useApp } from './store/storeContext';
@@ -114,12 +115,46 @@ const SheetHost = memo(function SheetHost() {
     })),
   );
   const onClose = useCallback(() => closeSheet(), [closeSheet]);
-  const { title, items, header } = useMemo(
+  // Recherche liée à l'ouverture en cours (`openSheet` crée un nouvel objet) : chaque ouverture repart d'un champ vide.
+  const [search, setSearch] = useState<{ sheet: Sheet; query: string }>({ sheet: null, query: '' });
+  const query = search.sheet === sheet ? search.query : '';
+  const deferredQuery = useDeferredValue(query);
+  const { title, items: all, header } = useMemo(
     () => sheetContent(sheet, recipes, fridge, plan, { openSheet, setPlanEntry, flash }),
     [sheet, recipes, fridge, plan, openSheet, setPlanEntry, flash],
   );
-  return <BottomSheet open={!!sheet} title={title} header={header} items={items} onClose={onClose} />;
+  const searchable = sheet?.type === 'pick' && recipes.length > 0;
+  const items = useMemo(() => (searchable ? searchItems(all, recipes, deferredQuery) : all), [searchable, all, recipes, deferredQuery]);
+  return (
+    <BottomSheet
+      open={!!sheet}
+      title={title}
+      header={
+        searchable ? <SheetSearch label="Rechercher une recette" value={query} onChange={(q) => setSearch({ sheet, query: q })} /> : header
+      }
+      search={searchable ? { query, status: searchStatus(deferredQuery, items.length) } : undefined}
+      items={items}
+      onClose={onClose}
+    />
+  );
 });
+
+/**
+ * Plats dont le nom contient la recherche (même règle que l'accueil : sans accents ni casse). Les éléments sont
+ * repris tels quels : les vignettes qui restent ne sont pas redessinées. « Retirer ce repas » n'est proposé que sans recherche.
+ */
+function searchItems(items: SheetItem[], recipes: Recipe[], query: string): SheetItem[] {
+  if (!query.trim()) return items;
+  const ids = new Set(filterRecipes(recipes, { category: 'all', query, favorites: [] }).map((r) => r.id));
+  return items.filter((i) => ids.has(i.key));
+}
+
+function searchStatus(query: string, count: number): string {
+  const q = query.trim();
+  if (!q) return '';
+  if (count === 0) return `Aucune recette pour « ${q} ».`;
+  return `${count} recette${count > 1 ? 's' : ''}`;
+}
 
 function sheetContent(
   sheet: Sheet,

@@ -109,6 +109,53 @@
   box-shadow: 0 -20px 60px rgba(20, 20, 28, 0.25);
   z-index: 21;
 }
+/* Avec recherche : hauteur fixe, sinon la feuille (ancrée en bas) rétrécirait à chaque lettre et le champ
+   passerait sous le clavier. Le clavier recouvre la page sans la redimensionner : on réserve sa hauteur. */
+.sheetTall {
+  height: 88%;
+  max-height: 88%;
+  padding-bottom: max(calc(24px + env(safe-area-inset-bottom, 0px)), calc(12px + var(--keyboard-inset, 0px)));
+}
+/* `.sheet` : prioritaire sur `.searchBox` quel que soit l'ordre des feuilles de style. */
+.sheet .sheetSearch {
+  flex: none;
+  padding-right: 2px;
+}
+.sheetSearchField {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheetSearchField svg {
+  flex: none;
+}
+/* Croix native (Chrome, Safari) remplacée par un bouton accessible au doigt et au clavier. */
+.sheetSearchField input::-webkit-search-cancel-button {
+  display: none;
+}
+.sheetSearchClear {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--gray-600);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.sheetEmpty {
+  margin: 0;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--gray-600);
+  overflow-wrap: anywhere;
+}
 .grabber {
   align-self: center;
   flex: none;
