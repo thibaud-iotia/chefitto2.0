@@ -133,8 +133,13 @@ jobs:
           npx --yes supabase@2 functions deploy fridge-scan --project-ref "$SUPABASE_PROJECT_REF" --use-api
           npx --yes supabase@2 functions deploy step-videos --project-ref "$SUPABASE_PROJECT_REF" --use-api
       - uses: actions/configure-pages@v5
+      # Nom propre à chaque essai : en relançant le job, l'artefact de l'essai précédent existe encore et
+      # deploy-pages refuse deux artefacts du même nom.
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
