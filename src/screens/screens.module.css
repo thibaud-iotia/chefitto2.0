@@ -117,6 +117,7 @@
   position: relative;
   overflow: hidden;
   background:
+    var(--status-fade-dark),
     radial-gradient(110% 70% at 100% 0%, rgba(255, 61, 87, 0.35), transparent 60%),
     radial-gradient(90% 60% at 0% 100%, rgba(18, 209, 142, 0.22), transparent 60%),
     var(--ink-950);
@@ -198,6 +199,7 @@
 /* ---------- Auth ---------- */
 .auth {
   background:
+    var(--status-fade-light),
     radial-gradient(120% 40% at 100% 0%, rgba(255, 61, 87, 0.12), transparent 70%),
     var(--gray-50);
   gap: 20px;
@@ -471,7 +473,8 @@
   right: 0;
   z-index: 12;
   padding: max(12px, calc(env(safe-area-inset-top, 0px) + 8px)) 16px 12px 8px;
-  background: #fff;
+  /* Couleur de la page, pas blanc : elle touche la barre d'état de l'iPhone. */
+  background: var(--gray-50);
   border-bottom: 1px solid var(--gray-100);
   box-shadow: 0 8px 24px rgba(20, 20, 28, 0.08);
   display: flex;
@@ -726,6 +729,7 @@
   padding: max(32px, calc(env(safe-area-inset-top, 0px) + 16px)) 24px calc(28px + env(safe-area-inset-bottom, 0px));
   gap: 22px;
   background:
+    var(--status-fade-dark),
     radial-gradient(100% 50% at 100% 0%, rgba(255, 61, 87, 0.22), transparent 65%),
     var(--ink-950);
 }

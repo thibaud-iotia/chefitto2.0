@@ -12,9 +12,23 @@ body,
   height: 100%;
 }
 
+/* Fond = couleur de la barre d'état sur iPhone (iOS 26 la lit ici), tenue à jour par components/statusBar.ts.
+   Sur `html` aussi : c'est lui qui peint hors de la page (rebond du défilement, marges de la zone sûre). */
+html,
+body {
+  background: var(--app-chrome, var(--gray-50));
+}
+
+/* Cadre façon téléphone (ordinateur, tablette) : la couleur de la scène (shell.module.css). */
+@media (min-width: 461px) {
+  html,
+  body {
+    background: #e2e2ec;
+  }
+}
+
 body {
   margin: 0;
-  background: #e2e2ec;
   font-family: var(--font-body);
   color: var(--gray-700);
   -webkit-font-smoothing: antialiased;

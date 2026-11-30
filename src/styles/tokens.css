@@ -126,6 +126,18 @@
   --fs-caption: 13px;
 
   color-scheme: light;
+
+  --status-fade-light: none;
+  --status-fade-dark: none;
+}
+
+/* Téléphone : les halos colorés des écrans s'estompent vers le haut, sinon ils s'arrêtent net sous la barre d'état
+   de l'iPhone, qui est d'une couleur unie. */
+@media (max-width: 460px) {
+  :root {
+    --status-fade-light: linear-gradient(var(--gray-50), transparent 120px);
+    --status-fade-dark: linear-gradient(var(--ink-950), transparent 120px);
+  }
 }
 
 .theme-dark {

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { DishImage } from '../components/DishImage';
+import { useStatusBar } from '../components/statusBar';
 import { useApp } from '../store/storeContext';
 import { Button } from '../ui';
 import s from './screens.module.css';
@@ -20,6 +21,7 @@ export function Logo() {
 export default function Splash() {
   const navigate = useNavigate();
   const setSplashSeen = useApp((st) => st.setSplashSeen);
+  useStatusBar('dark');
   return (
     <main className={`theme-dark ${s.splash}`}>
       <Logo />

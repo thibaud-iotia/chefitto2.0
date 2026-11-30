@@ -70,6 +70,7 @@ via « Ajouter à l'écran d'accueil » (pas de compte Apple Developer).
 | 56 | **Historique** (`#/planning/history`, ouvert depuis le bas du planning) : repas d'avant aujourd'hui groupés par semaine, la plus récente en haut (`mealHistory`), année affichée si ce n'est pas celle en cours ; toucher un plat ouvre la fiche, « Planifier » ouvre la feuille existante. 12 semaines, puis « Semaines plus anciennes » (le focus suit) ; défilement et semaines dépliées retrouvés au retour d'une fiche (par `location.key`, en mémoire). Recette supprimée = retirée de l'historique (inchangé) | Choix validés. L'historique n'avait pas de limite, mais se parcourait semaine par semaine et jour par jour : impossible de s'en inspirer d'un coup d'œil. Aucune migration SQL. |
 | 57 | **Planning chargé par pages de 1000** (`PLAN_PAGE`, trié par date décroissante puis repas) jusqu'à une page incomplète | PostgREST tronque à 1000 lignes **sans erreur** : au-delà de 71 semaines complètes, des repas (passés ou à venir) auraient disparu. |
 | 58 | **Recherche dans le choix du plat** (`SheetSearch`, feuille « Choisir » / « Changer ») : sur le **nom**, même règle que l'accueil (`filterRecipes`) ; pas de focus automatique ; recherche vidée à chaque ouverture (liée à l'objet `sheet`) ; « Retirer ce repas » masqué pendant la recherche ; Entrée replie le clavier, Échap efface puis ferme ; nombre de résultats annoncé (`aria-live`). Feuille à **hauteur fixe** (88 %) et hauteur du clavier réservée en bas (`useKeyboardInset`, `visualViewport`) | Parcourir toutes les recettes une à une ne tient pas au-delà de quelques-unes. Ancrée en bas, une feuille qui rétrécit avec les résultats ferait descendre le champ sous le clavier ; iOS et Android recouvrent la page sans la redimensionner. |
+| 59 | **Barre d'état iPhone (appli sur l'écran d'accueil) = couleur du haut de l'écran affiché** : `useStatusBar` (`components/statusBar.ts`) met à jour ensemble `theme-color` et le fond de `html` / `body` (`--app-chrome`) : clair par défaut, sombre (splash, mode cuisine), assombri sous une feuille ; la dernière demande gagne. Halos estompés en haut sur téléphone (`--status-fade-*`), barre de sélection en `--gray-50`, `background_color` du manifest = `theme_color`. Style `default` conservé | iOS 15-18 lit `theme-color` ; iOS 26 l'ignorerait pour le fond de `body` (retours de développeurs, pas de doc Apple), qui valait `#e2e2ec` contre `#f7f7fb` pour les écrans. `black-translucent` : heure et batterie toujours blanches, illisibles sur nos écrans clairs. Test E2E sur les pixels du bord haut. |
 
 ## Vidéos du mode cuisine (terminé le 2026-11-20)
 
@@ -107,6 +108,14 @@ Détails : ADR 48-50.
 | Interaction la plus lente, accueil, 300 recettes, CPU ×4 | 232 ms | 48 ms |
 | Interaction la plus lente, frigo (saisie + ajout), CPU ×4 | 280 ms | 48 ms |
 | JS initial (gzip) | 111,4 KiB | 112,0 KiB |
+
+## Barre d'état sur iPhone (terminé le 2026-11-30)
+
+Détails : ADR 59.
+
+- [x] Couleur suivie par écran (clair, sombre, feuille ouverte), dégradés raccordés, écran de lancement clair
+- [x] Tests : 8 unitaires, 4 E2E (pixels du bord haut comparés à `theme-color` et au fond de `body`)
+- [ ] À vérifier sur un vrai iPhone après déploiement (supprimer puis rajouter le raccourci : iOS garde l'ancien manifest)
 
 ## Recherche dans le choix du plat (terminé le 2026-11-30)
 
@@ -307,6 +316,9 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 
 - 2026-11-30 : recherche d'un plat dans le planning (ADR 58). 439 tests unitaires/intégration, 56 E2E hors réseau verts
   en séquentiel (iPhone + Android), 3 E2E perf (recherche : 32 ms, 300 recettes, CPU ×4). JS initial 114,8 KiB / 130.
+
+- 2026-11-30 : barre d'état sur iPhone de la couleur de l'écran (ADR 59). 447 tests unitaires/intégration, 64 E2E hors
+  réseau verts en séquentiel (iPhone + Android). JS initial 114,9 KiB / 130.
 
 ## Pistes V2
 

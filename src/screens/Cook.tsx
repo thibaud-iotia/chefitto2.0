@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useBack } from '../components/hooks';
 import { Close } from '../components/icons';
+import { useStatusBar } from '../components/statusBar';
 import { StepVideo } from '../components/StepVideo';
 import { videoThumbnail, type StepVideo as Video } from '../data/stepVideos';
 import type { Recipe } from '../domain/types';
@@ -59,6 +60,7 @@ export default function Cook() {
   const flash = useApp((st) => st.flash);
   const [step, setStep] = useState(0);
   useWakeLock();
+  useStatusBar(recipe ? 'dark' : null);
   const videos = useStepVideos(recipe);
   const nextVideo = Array.isArray(videos) ? videos[step + 1] : null;
   // Miniature de l'étape suivante préchargée : elle s'affiche sans attendre au changement d'étape.

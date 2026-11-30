@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../store/storeContext';
 import { useKeyboardInset, useSwipeToClose } from './hooks';
 import { NavIcon, Plus } from './icons';
+import { useStatusBar } from './statusBar';
 import s from './shell.module.css';
 
 export function Frame({ children }: { children: ReactNode }) {
@@ -96,6 +97,7 @@ export function BottomSheet({
   const scrimRef = useRef<HTMLDivElement>(null);
   useSwipeToClose(ref, scrimRef, open, onClose);
   useKeyboardInset(ref, open && !!search);
+  useStatusBar(open ? 'dimmed' : null);
   // Nouvelle recherche : les résultats se lisent depuis le premier.
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
