@@ -91,6 +91,10 @@ describe('dates du planning', () => {
     expect(weekLabel('2026-11-23')).toBe('Semaine du 23 au 29 nov.');
     expect(weekLabel('2026-11-30')).toBe('Semaine du 30 nov. au 6 déc.');
     expect(weekLabel('2026-12-28')).toBe('Semaine du 28 déc. 2026 au 3 janv. 2027');
+    // Historique : année affichée si ce n'est pas celle du jour.
+    expect(weekLabel('2026-11-23', '2026-11-30')).toBe('Semaine du 23 au 29 nov.');
+    expect(weekLabel('2025-11-24', '2026-11-30')).toBe('Semaine du 24 au 30 nov. 2025');
+    expect(weekLabel('2025-09-29', '2026-11-30')).toBe('Semaine du 29 sept. au 5 oct. 2025');
   });
 
   it('semaine relative', () => {

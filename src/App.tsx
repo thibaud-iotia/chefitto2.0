@@ -16,6 +16,7 @@ import Cook from './screens/Cook';
 import Detail from './screens/Detail';
 import EditRecipe from './screens/EditRecipe';
 import Fridge from './screens/Fridge';
+import History from './screens/History';
 import Home from './screens/Home';
 import ImportRecipe from './screens/ImportRecipe';
 import Planning from './screens/Planning';
@@ -24,7 +25,7 @@ import Splash from './screens/Splash';
 import Suggestions from './screens/Suggestions';
 import s from './screens/screens.module.css';
 
-const NAV_ROUTES = ['/home', '/fridge', '/planning', '/profile', '/add', '/add/import', '/suggestions'];
+const NAV_ROUTES = ['/home', '/fridge', '/planning', '/planning/history', '/profile', '/add', '/add/import', '/suggestions'];
 
 export default function App({ demo = false }: { demo?: boolean }) {
   const { status, error, splashSeen, reload, signOut } = useApp(
@@ -75,6 +76,7 @@ export default function App({ demo = false }: { demo?: boolean }) {
         <Route path="/recipe/:id/cook" element={<Cook />} />
         <Route path="/recipe/:id/edit" element={<EditRecipe />} />
         <Route path="/planning" element={<Planning />} />
+        <Route path="/planning/history" element={<History />} />
         <Route path="/fridge" element={<Fridge />} />
         <Route path="/suggestions" element={<Suggestions />} />
         <Route path="/add" element={<AddRecipe />} />

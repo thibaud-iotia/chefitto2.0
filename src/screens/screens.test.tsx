@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { toIsoDate } from '../domain/calendar';
+import { addDays, toIsoDate } from '../domain/calendar';
+import { planKey } from '../domain/logic';
 import { SEED_RECIPES } from '../domain/seed';
 import { renderApp } from '../test/renderApp';
 
@@ -411,6 +412,57 @@ describe('Planning', () => {
     item.closest<HTMLElement>('[data-sheet-scroll]')!.scrollTop = 120;
     swipe(item, 300, 450);
     expect(store.getState().sheet).not.toBeNull();
+  });
+});
+
+describe('Historique', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('depuis le planning : repas passés par semaine, fiche et « Planifier »', async () => {
+    setToday(2026, 11, 30); // lundi
+    const { user, store } = await renderApp({ route: '/planning' });
+    const [a, b] = store.getState().recipes;
+    act(() => store.setState({ plan: { '2026-11-20:1': a!.id, '2026-11-29:0': b!.id, '2026-11-30:0': a!.id } }));
+    await user.click(screen.getByRole('link', { name: /Historique/ }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Historique' })).toBeInTheDocument();
+    expect(screen.getByText('2 repas cuisinés')).toBeInTheDocument(); // aujourd'hui exclu
+    const titles = within(screen.getByRole('main')).getAllByRole('heading', { level: 2 });
+    expect(titles.map((h) => h.textContent)).toEqual(['Semaine du 23 au 29 nov.', 'Semaine du 16 au 22 nov.']);
+    const recent = screen.getByRole('region', { name: 'Semaine du 23 au 29 nov.' });
+    expect(within(recent).getByText('Dimanche 29 · Midi')).toBeInTheDocument();
+
+    await user.click(within(recent).getByRole('button', { name: `Planifier ${b!.name}` }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Mardi 1 · Soir/ }));
+    await waitFor(() => expect(store.getState().plan['2026-12-01:1']).toBe(b!.id));
+
+    await user.click(within(recent).getByRole('link', { name: new RegExp(b!.name) }));
+    expect(screen.getByRole('heading', { level: 1, name: b!.name })).toBeInTheDocument();
+  });
+
+  it('long historique : par paquets de 12 semaines, le focus suit', async () => {
+    setToday(2026, 11, 30);
+    const { user, store } = await renderApp({ route: '/planning/history' });
+    const id = store.getState().recipes[0]!.id;
+    const weeks = Array.from({ length: 60 }, (_, i) => [planKey(addDays('2026-11-23', -7 * i), 0), id]);
+    act(() => store.setState({ plan: Object.fromEntries(weeks) }));
+    expect(screen.getAllByRole('region')).toHaveLength(12);
+
+    await user.click(screen.getByRole('button', { name: 'Semaines plus anciennes' }));
+    const shown = screen.getAllByRole('region');
+    expect(shown).toHaveLength(24);
+    expect(within(shown[12]!).getByRole('heading')).toHaveFocus();
+
+    for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Semaines plus anciennes' }));
+    expect(screen.getAllByRole('region')).toHaveLength(60);
+    expect(screen.queryByRole('button', { name: 'Semaines plus anciennes' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Semaine du 6 au 12 oct. 2025' })).toBeInTheDocument();
+  });
+
+  it('vide', async () => {
+    await renderApp({ route: '/planning/history' });
+    expect(screen.getByText('0 repas cuisiné')).toBeInTheDocument();
+    expect(screen.getByText(/apparaîtront ici/)).toBeInTheDocument();
   });
 });
 

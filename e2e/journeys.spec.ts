@@ -96,6 +96,44 @@ test('planning sur 4 semaines : semaine prochaine, persistance, horizon, mise en
   await expect(page.getByTestId('slot-0')).toContainText('Veggie tomato mix');
 });
 
+test('historique : repas passés, défilement retrouvé au retour de la fiche, planifier, axe', async ({ page }) => {
+  await setToday(page, '2026-11-30'); // lundi
+  await login(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  // Vingt repas passés, écrits dans les données locales du mode démo.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) {
+      const raw = localStorage.getItem(key) ?? '';
+      if (!raw.startsWith('{')) continue;
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data.recipes)) continue;
+      for (let i = 1; i <= 20; i++) {
+        const date = new Date(Date.UTC(2026, 10, 30 - 3 * i)).toISOString().slice(0, 10);
+        data.plan[`${date}:1`] = data.recipes[i % data.recipes.length].id;
+      }
+      localStorage.setItem(key, JSON.stringify(data));
+    }
+  });
+  await page.reload();
+  await page.getByRole('link', { name: 'Planning', exact: true }).click();
+  await page.getByRole('link', { name: /Historique/ }).click();
+  await expect(page.getByText('20 repas cuisinés')).toBeVisible();
+  const main = page.getByRole('main');
+  expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(res.violations, JSON.stringify(res.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 2)).toEqual([]);
+
+  // Fiche puis retour : on retrouve sa place dans la liste.
+  await main.getByRole('listitem').nth(10).getByRole('link').click();
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await expect(page.getByText('20 repas cuisinés')).toBeAttached();
+  expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+
+  await main.getByRole('listitem').nth(10).getByRole('button', { name: /^Planifier/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Mardi 1 · Soir/ }).click();
+  await expect(page.getByText('Ajouté au planning · mardi 1 déc. soir')).toBeVisible();
+});
+
 test('le frigo pilote les suggestions et persiste après rechargement', async ({ loggedIn: page }) => {
   await page.getByRole('link', { name: 'Frigo', exact: true }).click();
   await page.getByRole('button', { name: 'Poisson' }).click();

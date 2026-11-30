@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { LEGACY_PLAN_MESSAGE, SupabaseRepository, toRecipe, toRecipeRow } from './supabaseRepository';
+import { LEGACY_PLAN_MESSAGE, PLAN_PAGE, SupabaseRepository, toRecipe, toRecipeRow } from './supabaseRepository';
 import { friendlyAuthError } from './repository';
 import { SEED_RECIPES } from '../domain/seed';
 import type { FridgeItem } from '../domain/types';
@@ -16,7 +16,7 @@ function fakeClient(responses: Record<string, Resp[]>, auth: Partial<Record<stri
     const entry = { table, ops: [] as [string, unknown[]][] };
     calls.push(entry);
     const builder: Record<string, unknown> = {};
-    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'in', 'order']) {
+    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'in', 'order', 'range']) {
       builder[op] = (...args: unknown[]) => {
         entry.ops.push([op, args]);
         return builder;
@@ -156,6 +156,31 @@ describe('SupabaseRepository — données', () => {
     expect(calls.some((c) => c.table === 'plan_entries')).toBe(false); // ancienne table ignorée
     const seedInsert = calls.find((c) => c.table === 'recipes' && c.ops[0]![0] === 'insert');
     expect((seedInsert!.ops[0]![1][0] as unknown[]).length).toBe(SEED_RECIPES.length);
+  });
+
+  it('planning chargé en entier au-delà de la limite PostgREST de 1000 lignes', async () => {
+    const day = (i: number) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10);
+    const planned = Array.from({ length: PLAN_PAGE + 2 }, (_, i) => ({ meal_date: day(i), meal: 0, recipe_id: 'r1' }));
+    const { client, calls } = fakeClient({
+      profiles: [
+        { data: { name: 'Toto', email: 'toto@cuisine.fr' }, error: null },
+        { data: [], error: null },
+      ],
+      recipes: [{ data: [], error: null }],
+      fridge_items: [{ data: [], error: null }],
+      favorites: [{ data: [], error: null }],
+      planned_meals: [
+        { data: planned.slice(0, PLAN_PAGE), error: null },
+        { data: planned.slice(PLAN_PAGE), error: null },
+      ],
+    });
+    const { plan } = await new SupabaseRepository(client).loadAll(user);
+    expect(Object.keys(plan)).toHaveLength(PLAN_PAGE + 2);
+    const ranges = calls.filter((c) => c.table === 'planned_meals').map((c) => c.ops.find(([op]) => op === 'range')![1]);
+    expect(ranges).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ]);
   });
 
   it('ne re-seed pas si déjà réservé et crée le profil si absent', async () => {

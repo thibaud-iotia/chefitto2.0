@@ -118,6 +118,8 @@ async function withOptionalColumns<T extends Record<string, unknown>, R extends 
 const PLAN_TABLE = 'planned_meals';
 /** Ancienne « semaine type » (jour 0-6, sans date), lue et écrite tant que `PLAN_TABLE` n'existe pas. */
 const LEGACY_PLAN_TABLE = 'plan_entries';
+/** Lignes par requête : PostgREST n'en renvoie jamais plus de 1000 (réglage Supabase par défaut), sans erreur au-delà. */
+export const PLAN_PAGE = 1000;
 export const LEGACY_PLAN_MESSAGE = 'Mettez à jour la base (supabase/schema.sql) pour planifier au-delà de cette semaine';
 
 /** Table inconnue de PostgREST (`PGRST205`, « Could not find the table ») ou de Postgres (`42P01`, « does not exist »). */
@@ -224,12 +226,20 @@ export class SupabaseRepository implements Repository {
   }
 
   private async loadPlan(): Promise<Plan> {
-    const res = await this.sb.from(PLAN_TABLE).select('meal_date,meal,recipe_id');
-    this.legacyPlan = isMissingTable(res.error, PLAN_TABLE);
-    if (!this.legacyPlan) {
-      const plan: Plan = {};
-      for (const p of check(res) as { meal_date: IsoDate; meal: number; recipe_id: string }[]) plan[planKey(p.meal_date, p.meal)] = p.recipe_id;
-      return plan;
+    // Par pages, les plus récents d'abord : l'historique grandit sans limite (1000 repas = 71 semaines complètes).
+    const plan: Plan = {};
+    for (let from = 0; ; from += PLAN_PAGE) {
+      const res = await this.sb
+        .from(PLAN_TABLE)
+        .select('meal_date,meal,recipe_id')
+        .order('meal_date', { ascending: false })
+        .order('meal')
+        .range(from, from + PLAN_PAGE - 1);
+      this.legacyPlan = isMissingTable(res.error, PLAN_TABLE);
+      if (this.legacyPlan) break;
+      const rows = check(res) as { meal_date: IsoDate; meal: number; recipe_id: string }[];
+      for (const p of rows) plan[planKey(p.meal_date, p.meal)] = p.recipe_id;
+      if (rows.length < PLAN_PAGE) return plan;
     }
     // Front déployé avant la migration SQL : la semaine type est affichée comme la semaine en cours.
     const legacy: Record<string, string> = {};

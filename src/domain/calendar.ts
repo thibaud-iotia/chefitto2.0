@@ -101,13 +101,15 @@ export function formatDayShort(iso: IsoDate): string {
 /**
  * « Semaine du 23 au 29 nov. », « Semaine du 30 nov. au 6 déc. »,
  * « Semaine du 28 déc. 2026 au 3 janv. 2027 ».
+ * Avec `today`, l'année est ajoutée si ce n'est pas la sienne : « Semaine du 24 au 30 nov. 2025 ».
  */
-export function weekLabel(start: IsoDate): string {
+export function weekLabel(start: IsoDate, today?: IsoDate): string {
   const a = parts(start);
   const b = parts(addDays(start, 6));
   if (a.y !== b.y) return `Semaine du ${a.d} ${MONTHS_SHORT[a.m - 1]} ${a.y} au ${b.d} ${MONTHS_SHORT[b.m - 1]} ${b.y}`;
-  if (a.m !== b.m) return `Semaine du ${a.d} ${MONTHS_SHORT[a.m - 1]} au ${b.d} ${MONTHS_SHORT[b.m - 1]}`;
-  return `Semaine du ${a.d} au ${b.d} ${MONTHS_SHORT[b.m - 1]}`;
+  const year = today && parts(today).y !== a.y ? ` ${a.y}` : '';
+  if (a.m !== b.m) return `Semaine du ${a.d} ${MONTHS_SHORT[a.m - 1]} au ${b.d} ${MONTHS_SHORT[b.m - 1]}${year}`;
+  return `Semaine du ${a.d} au ${b.d} ${MONTHS_SHORT[b.m - 1]}${year}`;
 }
 
 /** « cette semaine », « la semaine prochaine », « dans 2 semaines », « la semaine dernière », « il y a 3 semaines ». */

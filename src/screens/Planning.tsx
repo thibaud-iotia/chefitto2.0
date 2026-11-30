@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { RecipeImage } from '../components/RecipeImage';
 import { WeekNav } from '../components/WeekNav';
+import { ChevronRight } from '../components/icons';
 import {
   addDays,
   formatDayLong,
@@ -103,6 +105,13 @@ export default function Planning() {
           </div>
         );
       })}
+      <Link to="/planning/history" className={`${s.card} ${s.clickable} ${s.histEntry}`}>
+        <span>
+          <span className={s.histName}>Historique</span>
+          <span className={s.histMeta}>Retrouver des idées dans vos repas passés</span>
+        </span>
+        <ChevronRight />
+      </Link>
     </main>
   );
 }

@@ -67,6 +67,8 @@ via « Ajouter à l'écran d'accueil » (pas de compte Apple Developer).
 | 53 | **Cache partagé** `step_videos_cache(key sha256, video jsonb, created_at)` : clé = SHA-256 de recette + étape normalisées (casse, accents, espaces), vidéo gardée 30 j, « aucune vidéo » 7 j ; lu / écrit en PostgREST avec la clé `service_role` (RLS sans politique, droits retirés à anon / authenticated) ; table absente = sans cache. Échec YouTube (quota épuisé…) : `partial: true`, rien n'est mis en cache, ni côté serveur ni côté client. Client : une requête par recette et par session (`StepVideoFinder`), vidéos revérifiées (id de 11 caractères, il finit dans une URL d'iframe) | Quota gratuit ≈ 100 recherches / jour : les recettes de départ, identiques pour tous, ne coûtent qu'une fois. Une clé courte évite les URL PostgREST géantes et l'échappement de `in.(…)`. |
 | 54 | **Affichage = miniature, lecture au toucher** (`StepVideo`, `<figure>` + légende titre / chaîne · YouTube) : aucun lecteur ni cookie avant le toucher ; lecteur `youtube-nocookie.com/embed/…?autoplay=1&playsinline=1&rel=0`, `referrerPolicy=strict-origin-when-cross-origin` ; remonté par étape (`key`) : changer d'étape arrête la vidéo ; miniature de l'étape suivante préchargée ; squelette 16:9 pendant la recherche ; service indisponible ou étape sans vidéo → rien. Corps du mode cuisine défilable (`.cookBody`), étape > 110 caractères en 26 px. Miniatures en cache SW à part (`video-thumbnails`, 60 entrées, 7 j) | Choix validés (mode cuisine seulement, lecture au toucher). Économise la 4G et la batterie, rien ne démarre par surprise. `playsinline` évite le plein écran forcé sur iPhone ; YouTube refuse la lecture intégrée sans référent (erreur 153). Cache à part : les miniatures n'évincent pas les photos des recettes. |
 | 55 | E2E : `/api/step-videos` simulé **sur le contexte** (503 par défaut, `stubStepVideos`) ; le test vidéo bloque le service worker (`serviceWorkers: 'block'`) | Une fois le SW actif, `page.route` ne voit plus la requête, et le corps d'un POST passé par le SW n'est pas lisible par Playwright (le test restait bloqué au hasard). Les parcours n'appellent jamais YouTube ni Claude, même avec des clés dans `.env.local`. |
+| 56 | **Historique** (`#/planning/history`, ouvert depuis le bas du planning) : repas d'avant aujourd'hui groupés par semaine, la plus récente en haut (`mealHistory`), année affichée si ce n'est pas celle en cours ; toucher un plat ouvre la fiche, « Planifier » ouvre la feuille existante. 12 semaines, puis « Semaines plus anciennes » (le focus suit) ; défilement et semaines dépliées retrouvés au retour d'une fiche (par `location.key`, en mémoire). Recette supprimée = retirée de l'historique (inchangé) | Choix validés. L'historique n'avait pas de limite, mais se parcourait semaine par semaine et jour par jour : impossible de s'en inspirer d'un coup d'œil. Aucune migration SQL. |
+| 57 | **Planning chargé par pages de 1000** (`PLAN_PAGE`, trié par date décroissante puis repas) jusqu'à une page incomplète | PostgREST tronque à 1000 lignes **sans erreur** : au-delà de 71 semaines complètes, des repas (passés ou à venir) auraient disparu. |
 
 ## Vidéos du mode cuisine (terminé le 2026-11-20)
 
@@ -104,6 +106,16 @@ Détails : ADR 48-50.
 | Interaction la plus lente, accueil, 300 recettes, CPU ×4 | 232 ms | 48 ms |
 | Interaction la plus lente, frigo (saisie + ajout), CPU ×4 | 280 ms | 48 ms |
 | JS initial (gzip) | 111,4 KiB | 112,0 KiB |
+
+## Historique des repas (terminé le 2026-11-30)
+
+Choix validés : liste par semaine, fiche + bouton « Planifier », recettes supprimées non conservées. Détails : ADR 56-57.
+Les repas ne sont datés que depuis la semaine du 16 nov. 2026 : rien à récupérer avant, l'historique s'allonge avec le temps.
+
+- [x] Domaine : `mealHistory`, `weekLabel(semaine, aujourd'hui)` avec l'année
+- [x] Supabase : lecture du planning par pages
+- [x] UI : écran Historique, entrée au bas du planning
+- [x] Tests unitaires + E2E (393 px sans débordement, retour au même défilement, axe)
 
 ## Planning sur plusieurs semaines (terminé le 2026-11-20)
 
@@ -189,6 +201,7 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 | Modifier la recette (appui long › Modifier) | `#/recipe/:id/edit` | ☑ |
 | Mode cuisine (+ vidéo YouTube par étape) | `#/recipe/:id/cook` | ☑ |
 | Planning | `#/planning` | ☑ |
+| Historique des repas | `#/planning/history` | ☑ |
 | Frigo | `#/fridge` | ☑ |
 | Frigo › Remplir avec une photo (scan + revue) | `#/fridge` | ☑ |
 | Suggestions | `#/suggestions` | ☑ |
@@ -278,6 +291,10 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
   (sans IA, gratuit ; Claude en option payante `STEP_VIDEOS_CLAUDE=1`), recherche
   YouTube côté serveur, cache partagé 30 j, miniature lue au toucher. 421 tests unitaires/intégration (96 % lignes),
   50 E2E hors réseau verts (iPhone + Android). JS initial 113,3 KiB / 130.
+
+- 2026-11-30 : historique des repas (ADR 56-57). Liste par semaine depuis le planning, « Planifier » en un geste ;
+  planning lu par pages (plus de troncature à 1000 repas). 429 tests unitaires/intégration, 54 E2E hors réseau verts
+  (iPhone + Android). JS initial 114,1 KiB / 130.
 
 ## Pistes V2
 

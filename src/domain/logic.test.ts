@@ -17,6 +17,7 @@ import {
   haveCount,
   initials,
   matchPct,
+  mealHistory,
   matchScore,
   moveItem,
   normalize,
@@ -303,5 +304,32 @@ describe('withoutRecipes', () => {
   it('retire les recettes supprimées du planning et des favoris', () => {
     const out = withoutRecipes({ '2026-11-16:0': 'a', '2026-11-16:1': 'b', '2026-12-03:1': 'c' }, ['a', 'c', 'd'], new Set(['a', 'c']));
     expect(out).toEqual({ plan: { '2026-11-16:1': 'b' }, favorites: ['d'] });
+  });
+});
+
+describe('mealHistory', () => {
+  it('repas d’avant aujourd’hui, par semaine, du plus récent au plus ancien', () => {
+    const plan = {
+      '2026-11-30:0': 'a', // aujourd'hui : pas encore passé
+      '2026-12-02:1': 'a',
+      '2026-11-16:0': 'a',
+      '2026-11-28:0': 'b',
+      '2026-11-28:1': 'a',
+      '2026-11-29:0': 'supprimée',
+      '2025-01-01:1': 'b',
+      'clé inconnue': 'a',
+    };
+    expect(mealHistory(plan, '2026-11-30', new Set(['a', 'b']))).toEqual([
+      {
+        week: '2026-11-23',
+        meals: [
+          { date: '2026-11-28', meal: 1, recipeId: 'a' },
+          { date: '2026-11-28', meal: 0, recipeId: 'b' },
+        ],
+      },
+      { week: '2026-11-16', meals: [{ date: '2026-11-16', meal: 0, recipeId: 'a' }] },
+      { week: '2024-12-30', meals: [{ date: '2025-01-01', meal: 1, recipeId: 'b' }] },
+    ]);
+    expect(mealHistory({}, '2026-11-30', new Set(['a']))).toEqual([]);
   });
 });

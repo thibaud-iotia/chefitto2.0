@@ -860,6 +860,43 @@
   color: var(--gray-600);
 }
 
+/* ---------- Historique ---------- */
+.histEntry,
+.histItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.histEntry {
+  text-decoration: none;
+}
+.histLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.histName {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--gray-900);
+  overflow-wrap: anywhere;
+}
+.histMeta {
+  display: block;
+  font-size: 13px;
+  color: var(--gray-600);
+  margin-top: 2px;
+}
+
 /* ---------- Fridge ---------- */
 .fridgeForm {
   padding: 14px;

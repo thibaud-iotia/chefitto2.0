@@ -1,4 +1,4 @@
-import { addDays, isIsoDate, type IsoDate } from './calendar';
+import { addDays, isIsoDate, weekStart, type IsoDate } from './calendar';
 import {
   FOOD_CATEGORIES,
   MEALS,
@@ -213,6 +213,30 @@ export function upcomingCount(plan: Plan, today: IsoDate, recipeIds?: ReadonlySe
 
 export function dayHasMeal(plan: Plan, date: IsoDate): boolean {
   return MEALS.some((_, meal) => Boolean(plan[planKey(date, meal)]));
+}
+
+export interface HistoryWeek {
+  /** Lundi de la semaine. */
+  week: IsoDate;
+  meals: { date: IsoDate; meal: number; recipeId: string }[];
+}
+
+/** Repas d'avant aujourd'hui, par semaine, du plus récent au plus ancien (recettes supprimées ignorées). */
+export function mealHistory(plan: Plan, today: IsoDate, recipeIds: { has(id: string): boolean }): HistoryWeek[] {
+  const past: HistoryWeek['meals'] = [];
+  for (const [key, recipeId] of Object.entries(plan)) {
+    const slot = parsePlanKey(key);
+    if (slot && slot.date < today && recipeIds.has(recipeId)) past.push({ ...slot, recipeId });
+  }
+  past.sort((a, b) => (a.date === b.date ? b.meal - a.meal : a.date < b.date ? 1 : -1));
+  const weeks: HistoryWeek[] = [];
+  for (const m of past) {
+    const week = weekStart(m.date);
+    const last = weeks.at(-1);
+    if (last && last.week === week) last.meals.push(m);
+    else weeks.push({ week, meals: [m] });
+  }
+  return weeks;
 }
 
 /**
