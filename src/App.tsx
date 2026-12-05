@@ -1,10 +1,11 @@
 import { memo, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { PushNavigation } from './components/PushNavigation';
 import { RecipeImage } from './components/RecipeImage';
 import { BottomNav, BottomSheet, Frame, Loader, Toast, type SheetItem } from './components/Shell';
 import { SheetSearch } from './components/SheetSearch';
+import { Download } from './components/icons';
 import { WeekNav } from './components/WeekNav';
 import { formatDayMedium, formatDayShort, lastPlannableWeek, toIsoDate, weekDates, weekStart, type IsoDate } from './domain/calendar';
 import { filterRecipes, matchPct, planKey } from './domain/logic';
@@ -22,6 +23,7 @@ import History from './screens/History';
 import Home from './screens/Home';
 import ImportRecipe from './screens/ImportRecipe';
 import Planning from './screens/Planning';
+import type { ImportFromPlanState } from './screens/planTarget';
 import Profile from './screens/Profile';
 import Reminders from './screens/Reminders';
 import Splash from './screens/Splash';
@@ -129,6 +131,27 @@ const SheetHost = memo(function SheetHost() {
   );
   const searchable = sheet?.type === 'pick' && recipes.length > 0;
   const items = useMemo(() => (searchable ? searchItems(all, recipes, deferredQuery) : all), [searchable, all, recipes, deferredQuery]);
+  const navigate = useNavigate();
+  // Recette introuvable : on l'importe (Marmiton ou lien), on la vérifie dans le formulaire, puis elle remplit ce créneau.
+  const term = query.replace(/\s+/g, ' ').trim();
+  const footer: SheetItem | undefined =
+    sheet?.type === 'pick'
+      ? {
+          key: 'import',
+          label: term ? `Importer « ${term} »` : 'Importer une recette',
+          sub: 'Marmiton ou lien',
+          media: (
+            <span className={s.importIcon} aria-hidden="true">
+              <Download />
+            </span>
+          ),
+          onPick: () => {
+            const state: ImportFromPlanState = { plan: { date: sheet.date, meal: sheet.meal }, query: term };
+            closeSheet();
+            navigate('/add/import', { state });
+          },
+        }
+      : undefined;
   return (
     <BottomSheet
       open={!!sheet}
@@ -138,6 +161,7 @@ const SheetHost = memo(function SheetHost() {
       }
       search={searchable ? { query, status: searchStatus(deferredQuery, items.length) } : undefined}
       items={items}
+      footer={footer}
       onClose={onClose}
     />
   );

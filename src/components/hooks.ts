@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-/** Retour arrière ; si on est arrivé directement (lien, rafraîchissement), retombe sur `fallback`. */
-export function useBack(fallback = '/home') {
+/**
+ * Retour arrière ; si on est arrivé directement (lien, rafraîchissement), retombe sur `fallback`,
+ * avec `fallbackState` comme état de navigation (ex. jour affiché par le planning).
+ */
+export function useBack(fallback = '/home', fallbackState?: unknown) {
   const navigate = useNavigate();
   return useCallback(() => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx > 0) navigate(-1);
-    else navigate(fallback, { replace: true });
-  }, [navigate, fallback]);
+    else navigate(fallback, { replace: true, state: fallbackState });
+  }, [navigate, fallback, fallbackState]);
 }
 
 /** Durée d'un appui long (ms) : celle d'Android / iOS. */

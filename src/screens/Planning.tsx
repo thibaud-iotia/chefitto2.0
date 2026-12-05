@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useMemo } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { RecipeImage } from '../components/RecipeImage';
 import { WeekNav } from '../components/WeekNav';
@@ -20,13 +20,18 @@ import { dayHasMeal, planKey, plannedCount } from '../domain/logic';
 import { DAYS, MEALS, SLOTS_PER_WEEK } from '../domain/types';
 import { useApp } from '../store/storeContext';
 import { Button } from '../ui';
+import { readPlanningDay } from './planTarget';
 import s from './screens.module.css';
 
 export default function Planning() {
   const { recipes, plan, openSheet } = useApp(useShallow((st) => ({ recipes: st.recipes, plan: st.plan, openSheet: st.openSheet })));
   const today = toIsoDate();
-  // Jour sélectionné ; la semaine affichée est celle qui le contient.
-  const [selected, setSelected] = useState<IsoDate>(today);
+  // Jour sélectionné ; la semaine affichée est celle qui le contient. Gardé dans l'état de navigation :
+  // au retour d'une fiche ou d'un import, on retrouve le jour qu'on préparait.
+  const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  const selected = readPlanningDay(state) ?? today;
+  const setSelected = useCallback((date: IsoDate) => navigate(pathname, { replace: true, state: { date } }), [navigate, pathname]);
   const week = weekStart(selected);
   const dates = weekDates(week);
   const offset = weekOffset(week, today);
@@ -84,16 +89,24 @@ export default function Planning() {
         return (
           <div key={meal} className={`${s.card} ${s.slot}`} data-testid={`slot-${i}`}>
             {dish ? (
-              <RecipeImage recipe={dish} size={72} />
+              <Link to={`/recipe/${dish.id}`} className={s.slotLink} aria-label={`Voir la recette ${dish.name}, ${meal.toLowerCase()}`}>
+                <RecipeImage recipe={dish} size={72} />
+                <span className={s.slotBody}>
+                  <span className={s.overline}>{meal}</span>
+                  <span className={s.slotDish}>{dish.name}</span>
+                </span>
+              </Link>
             ) : (
-              <div className={s.slotEmpty} aria-hidden="true">
-                +
-              </div>
+              <>
+                <div className={s.slotEmpty} aria-hidden="true">
+                  +
+                </div>
+                <div className={s.slotBody}>
+                  <p className={s.overline}>{meal}</p>
+                  <p className={`${s.slotDish} ${s.slotDishNone}`}>Rien de prévu</p>
+                </div>
+              </>
             )}
-            <div className={s.slotBody}>
-              <p className={s.overline}>{meal}</p>
-              <p className={`${s.slotDish} ${dish ? '' : s.slotDishNone}`}>{dish ? dish.name : 'Rien de prévu'}</p>
-            </div>
             <Button
               size="sm"
               variant={dish ? 'outline' : 'primary'}

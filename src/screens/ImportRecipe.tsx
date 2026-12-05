@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useBack } from '../components/hooks';
 import { ChevronLeft, Download, Search } from '../components/icons';
 import { asRecipeUrl, ImportError, type SearchResult } from '../data/recipeImport';
@@ -7,6 +8,7 @@ import { IMPORT_TEMPLATES } from '../domain/seed';
 import { useApp } from '../store/storeContext';
 import { Button, IconButton } from '../ui';
 import { useRecipeForm } from './formStore';
+import { planTargetLabel, readImportQuery, readPlanTarget } from './planTarget';
 import s from './screens.module.css';
 import { MIN_QUERY, useRecipeSearch } from './useRecipeSearch';
 
@@ -21,12 +23,18 @@ function resultMeta(r: SearchResult): string {
 }
 
 export default function ImportRecipe() {
-  const back = useBack('/add');
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  // Ouvert depuis le choix d'un plat du planning : la recette ira dans ce créneau une fois enregistrée.
+  const plan = readPlanTarget(state);
+  const back = useBack(plan ? '/planning' : '/add', plan && { date: plan.date });
   const flash = useApp((st) => st.flash);
   const importer = useApp((st) => st.importer);
   const importTemplate = useRecipeForm((st) => st.importTemplate);
   const importRecipe = useRecipeForm((st) => st.importRecipe);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(() => readImportQuery(state));
+  /** Vers le formulaire pré-rempli : celui d'où l'on vient, ou, depuis le planning, un formulaire qui le remplacera. */
+  const toForm = () => (plan ? navigate('/add', { replace: true, state: { plan } }) : back());
   const [importing, setImporting] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -46,7 +54,7 @@ export default function ImportRecipe() {
     try {
       const recipe = await importer.fetchRecipe(url, ac.signal);
       importRecipe({ ...recipe, imageUrl: recipe.imageUrl ?? fallbackImage });
-      back();
+      toForm();
       flash('Recette importée');
     } catch (e) {
       if (ac.signal.aborted) return;
@@ -70,6 +78,7 @@ export default function ImportRecipe() {
       </IconButton>
       <h1 className={s.title}>Importer une recette</h1>
       <p className={s.importLead}>Cherchez sur Marmiton, ou collez le lien d'une recette de n'importe quel site.</p>
+      {plan && <p className={s.planTarget}>Pour le planning · {planTargetLabel(plan)}</p>}
       <label className={s.searchBox}>
         <Search />
         <span className="sr-only">Rechercher une recette ou coller un lien</span>
@@ -123,7 +132,7 @@ export default function ImportRecipe() {
                   disabled={!!importing}
                   onClick={() => {
                     importTemplate(t);
-                    back();
+                    toForm();
                     flash('Recette importée');
                   }}
                 >

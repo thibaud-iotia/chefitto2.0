@@ -71,6 +71,11 @@ export const Download = (p: P) => (
     <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
   </Svg>
 );
+export const Calendar = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4" />
+  </Svg>
+);
 export const Check = (p: P) => (
   <Svg size={16} strokeWidth={3} {...p}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

@@ -1,16 +1,24 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { DishImage } from '../components/DishImage';
-import { Download } from '../components/icons';
+import { useBack } from '../components/hooks';
+import { Calendar, Download } from '../components/icons';
 import { buildRecipeDraft, formatTime } from '../domain/logic';
 import { useApp } from '../store/storeContext';
 import { useRecipeForm } from './formStore';
+import { planTargetLabel, planTargetPhrase, readPlanTarget } from './planTarget';
 import { RecipeFields } from './RecipeFields';
 import s from './screens.module.css';
 
 export default function AddRecipe() {
   const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  // Venue du planning (import d'une recette introuvable) : enregistrée, elle remplit ce créneau.
+  const plan = readPlanTarget(state);
+  // Le planning est l'entrée précédente : y revenir évite un doublon dans l'historique.
+  const backToPlanning = useBack('/planning', plan && { date: plan.date });
   const addRecipe = useApp((st) => st.addRecipe);
+  const setPlanEntry = useApp((st) => st.setPlanEntry);
   const flash = useApp((st) => st.flash);
   const household = useApp((st) => st.profile.household);
   const f = useRecipeForm();
@@ -26,8 +34,14 @@ export default function AddRecipe() {
     setBusy(false);
     if (!recipe) return;
     f.reset(form.category);
-    navigate('/home', { replace: true });
-    flash('Recette ajoutée');
+    if (!plan) {
+      navigate('/home', { replace: true });
+      flash('Recette ajoutée');
+      return;
+    }
+    // Retour au planning, sur le jour du créneau. En cas d'échec, le store affiche l'erreur : la recette reste ajoutée.
+    backToPlanning();
+    if (await setPlanEntry(plan.date, plan.meal, recipe.id)) flash(`Recette ajoutée au planning · ${planTargetPhrase(plan)}`);
   }
 
   return (
@@ -47,6 +61,15 @@ export default function AddRecipe() {
           ›
         </span>
       </Link>
+      {plan && (
+        <div className={s.planTarget}>
+          <Calendar />
+          <span style={{ flex: 1 }}>Pour le planning · {planTargetLabel(plan)}</span>
+          <button type="button" aria-label="Ne pas ajouter au planning" onClick={() => navigate(pathname, { replace: true, state: null })}>
+            ×
+          </button>
+        </div>
+      )}
       {form.meta?.source && (
         <div className={s.importedFrom}>
           {form.imageUrl && <DishImage size={40} src={form.imageUrl} onBroken={() => f.set('imageUrl', null)} />}
@@ -62,7 +85,7 @@ export default function AddRecipe() {
           </button>
         </div>
       )}
-      <RecipeFields f={f} household={household} submitLabel="Ajouter la recette" busy={busy} onSubmit={save} />
+      <RecipeFields f={f} household={household} submitLabel={plan ? 'Ajouter et planifier' : 'Ajouter la recette'} busy={busy} onSubmit={save} />
     </main>
   );
 }

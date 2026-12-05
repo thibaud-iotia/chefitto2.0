@@ -81,6 +81,17 @@ via « Ajouter à l'écran d'accueil » (pas de compte Apple Developer).
 | 67 | **SQL testé dans un vrai Postgres** (PGlite, `supabase/tests`) avec rôles, privilèges par défaut et `auth.uid()` de Supabase | Fuseaux, RLS et droits ne se simulent pas. |
 | 68 | **`VAPID_SUBJECT` validé côté serveur** (`vapidSubject`), repli sur l'URL du projet Supabase ; `npm run vapid` remplit lui-même contact et projet (dépôt git, projet lié). Erreur du test selon la cause : abonnement expiré (404 / 410), serveur mal configuré (401 / 403), service indisponible | La valeur d'exemple `https://<ton-user>.github.io/<repo>/` était en production : Apple répondait 403 `BadJwtToken` à tous les envois, et l'appli accusait à tort le téléphone. |
 | 69 | **Toast borné à l'écran** (16 px de marge, retour à la ligne) et affiché 60 ms par caractère (1,8 s au moins) | `white-space: nowrap` : un message long débordait et disparaissait avant d'être lu. |
+| 70 | **Fiche depuis le planning** : vignette + nom d'un repas prévu = lien vers `#/recipe/:id` (« Changer » reste un bouton à part, jamais imbriqué). **Jour affiché gardé dans l'état de l'historique** (`location.state.date`, `replace` à chaque changement de jour) : retrouvé au retour d'une fiche ou d'un import, et après rechargement ; la barre du bas et « Aujourd'hui » repartent du jour courant | Sans ça, revenir d'une fiche ramenait toujours à aujourd'hui. L'état d'historique plutôt qu'une `Map` par `location.key` (Historique) : l'entrée initiale du routeur a toujours la clé `default`, et l'écran d'enregistrement doit pouvoir rouvrir le planning sur le jour du créneau. Une PWA relancée part d'un historique vide : pas de jour périmé. |
+| 71 | **Importer depuis le choix du plat** (choix validés : formulaire à vérifier, action toujours en bas de liste) : « Importer une recette » / « Importer « risotto » » en pied de feuille (`footer`, hors résultats : « Aucune recette » reste affiché). Créneau et recherche passés par l'état de navigation (`ImportFromPlanState`, relu et validé par `readPlanTarget`) → écran d'import (recherche pré-remplie, créneau rappelé) → formulaire « Nouvelle recette » pré-rempli (`replace`), bandeau « Pour le planning · … » retirable, bouton « Ajouter et planifier » → recette créée **puis** `setPlanEntry`, retour à l'entrée du planning (`navigate(-1)`, repli avec le jour), toast « Recette ajoutée au planning · samedi 21 nov. soir ». Échec de la planification : recette gardée, erreur du store affichée (pas écrasée) | Une recette importée se relit avant d'être enregistrée (même règle que l'import existant). Revenir en arrière plutôt que pousser `/planning` : pas de doublon dans l'historique (bouton retour Android). Aucune migration SQL, aucune nouvelle route. |
+
+## Fiche et import depuis le planning (terminé le 2026-12-05)
+
+Choix validés : formulaire à vérifier après l'import, action d'import toujours en bas de la liste. Détails : ADR 70-71.
+
+- [x] Planning : vignette et nom d'un repas prévu ouvrent la fiche ; jour affiché retrouvé au retour (état d'historique)
+- [x] Feuille « Choisir » : « Importer une recette » / « Importer « … » » en pied de liste
+- [x] Import → formulaire pré-rempli avec le créneau (bandeau retirable) → « Ajouter et planifier »
+- [x] Tests : 4 unitaires (`planTarget`), 12 d'écran, 2 parcours E2E iPhone + Android (retour navigateur, import, axe)
 
 ## Rappels de repas et widget (code terminé le 2026-11-30)
 
@@ -356,6 +367,10 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 - 2026-11-30 : correction des notifications refusées (contact VAPID d'exemple en production) et du toast trop large
   (ADR 68-69). 666 tests unitaires/intégration, 74 E2E hors réseau verts en séquentiel (iPhone + Android).
   Déployé (CI verte), notification de test reçue sur iPhone.
+
+- 2026-12-05 : fiche ouverte depuis un repas du planning, import d'une recette introuvable depuis le choix du plat
+  (ADR 70-71). 682 tests unitaires/intégration (96,6 % lignes), 78 E2E hors réseau verts en séquentiel
+  (iPhone + Android). JS initial 121,4 KiB / 130.
 
 ## Pistes V2
 

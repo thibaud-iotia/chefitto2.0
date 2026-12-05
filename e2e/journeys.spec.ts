@@ -60,12 +60,10 @@ test('planning sur 4 semaines : semaine prochaine, persistance, horizon, mise en
   await expect(page.getByText('1 repas sur 14 la semaine prochaine')).toBeVisible();
   await axe();
 
-  // Persisté : après rechargement, le planning rouvre sur aujourd'hui et la semaine prochaine est intacte.
+  // Persisté : après rechargement, le repas est intact et le planning reste sur le jour affiché (état de l'historique).
   await page.reload();
-  await expect(page.getByText('Semaine du 16 au 22 nov.')).toBeVisible();
-  await expect(page.getByText('0 repas sur 14 cette semaine')).toBeVisible();
-  await next.click();
-  await page.getByRole('tab', { name: 'Lundi 23 novembre' }).click();
+  await expect(page.getByText('Semaine du 23 au 29 nov.')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Lundi 23 novembre' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('slot-1')).toContainText('Mousse au chocolat');
 
   // Horizon : 3 semaines après la semaine en cours, puis retour à aujourd'hui.
@@ -636,4 +634,99 @@ test('planning : vignettes dans le choix du plat ; glisser la feuille vers le ba
   await expect(sheet).toBeHidden();
   // Le glissement ne choisit pas le plat sous le doigt.
   await expect(page.getByTestId('slot-0')).toContainText('Rien de prévu');
+});
+
+test('planning : toucher un plat prévu ouvre sa fiche, le retour garde le jour', async ({ page }) => {
+  await setToday(page, '2026-11-16'); // lundi
+  await login(page);
+  await page.getByRole('link', { name: 'Planning', exact: true }).click();
+  await page.getByRole('tab', { name: 'Jeudi 19 novembre' }).click();
+  await page.getByRole('button', { name: 'Choisir le repas du Jeudi 19 novembre soir' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Mousse au chocolat/ }).click();
+
+  await page.getByTestId('slot-1').getByRole('link', { name: 'Voir la recette Mousse au chocolat, soir' }).click();
+  await expect(page).toHaveURL(/#\/recipe\//);
+  await expect(page.getByRole('heading', { level: 1, name: 'Mousse au chocolat' })).toBeVisible();
+
+  // Bouton retour du navigateur, puis celui de la fiche : même jour à chaque fois.
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: 'Jeudi 19 novembre' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('slot-1').getByRole('link').click();
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await expect(page.getByRole('tab', { name: 'Jeudi 19 novembre' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('slot-1')).toContainText('Mousse au chocolat');
+});
+
+test('planning : importer une recette introuvable, la vérifier, elle remplit le créneau (API simulée), axe', async ({ page }) => {
+  await setToday(page, '2026-11-16'); // lundi
+  await login(page);
+  await page.setViewportSize({ width: 393, height: 852 }); // iPhone 16
+  const axe = async () => {
+    const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(res.violations, JSON.stringify(res.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 2)).toEqual([]);
+  };
+  await page.route('**/api/recipe-import**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('url'))
+      return route.fulfill({
+        json: {
+          recipe: {
+            name: 'Quiche lorraine',
+            category: 'Plats',
+            timeMin: 50,
+            level: 'Facile',
+            price: '€',
+            description: 'Source : marmiton.org.',
+            ingredients: ['1 pâte brisée', '200 g de lardons', '3 œufs', '20 cl de crème'],
+            steps: ['Étaler la pâte.', 'Mélanger œufs et crème.', 'Cuire 35 min.'],
+            servings: '4 personnes',
+            servingsCount: 4,
+            imageUrl: null,
+            sourceUrl: 'https://www.marmiton.org/recettes/recette_quiche-lorraine_1.aspx',
+            sourceName: 'marmiton.org',
+          },
+        },
+      });
+    return route.fulfill({
+      json: {
+        page: 1,
+        hasMore: false,
+        results: [
+          { url: 'https://www.marmiton.org/recettes/recette_quiche-lorraine_1.aspx', name: 'Quiche lorraine', imageUrl: null, rating: 4.7, reviews: 900, category: 'Plat principal', source: 'marmiton.org' },
+        ],
+      },
+    });
+  });
+
+  await page.getByRole('link', { name: 'Planning', exact: true }).click();
+  await page.getByRole('tab', { name: 'Mercredi 18 novembre' }).click();
+  await page.getByRole('button', { name: 'Choisir le repas du Mercredi 18 novembre midi' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Mercredi 18 nov. · Midi' });
+  await sheet.getByRole('searchbox').fill('quiche');
+  await expect(sheet.getByText('Aucune recette pour « quiche ».')).toBeVisible();
+  const importer = sheet.getByRole('button', { name: /Importer « quiche »/ });
+  await expect(importer).toBeVisible();
+  await page.waitForTimeout(400); // fin de l'animation d'ouverture
+  await axe();
+  await importer.click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Importer une recette' })).toBeVisible();
+  await expect(page.getByText('Pour le planning · Mercredi 18 nov. · Midi')).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveValue('quiche');
+  await page.getByRole('list', { name: 'Résultats Marmiton' }).getByRole('button', { name: /Quiche lorraine/ }).click();
+
+  await expect(page.getByLabel('Nom du plat')).toHaveValue('Quiche lorraine');
+  await expect(page.getByText('Pour le planning · Mercredi 18 nov. · Midi')).toBeVisible();
+  await expect(page.getByText('Recette importée')).toBeHidden(); // axe mesurerait le toast en plein fondu
+  await axe();
+  await page.getByRole('button', { name: 'Ajouter et planifier' }).click();
+
+  await expect(page.getByText('Recette ajoutée au planning · mercredi 18 nov. midi')).toBeVisible();
+  await expect(page).toHaveURL(/#\/planning$/);
+  await expect(page.getByRole('tab', { name: 'Mercredi 18 novembre' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('slot-0')).toContainText('Quiche lorraine');
+
+  // Persisté (stockage local du mode démo).
+  await page.reload();
+  await expect(page.getByTestId('slot-0')).toContainText('Quiche lorraine');
 });

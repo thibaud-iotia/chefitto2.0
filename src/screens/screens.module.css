@@ -863,6 +863,24 @@
 .slotDishNone {
   color: var(--gray-600);
 }
+/* Plat prévu : vignette et nom ouvrent la fiche ; « Changer » reste à côté. */
+.slotLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+}
+.slotLink .overline,
+.slotLink .slotDish {
+  display: block;
+}
+.slotLink .slotDish {
+  overflow-wrap: anywhere;
+}
 
 /* ---------- Historique ---------- */
 .histEntry,
@@ -1246,6 +1264,29 @@
   background: var(--red-50);
   color: var(--red-700);
   font-size: 14px;
+}
+/* Créneau du planning que la recette importée va remplir. */
+.planTarget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--brand-subtle);
+  color: var(--red-700);
+  font-size: 14px;
+  font-weight: 600;
+}
+.planTarget button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: pointer;
 }
 .importedFrom {
   display: flex;

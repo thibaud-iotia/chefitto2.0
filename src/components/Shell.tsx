@@ -81,11 +81,14 @@ export function BottomSheet({
   onClose,
   header,
   search,
+  footer,
 }: {
   open: boolean;
   title: string;
   items: SheetItem[];
   onClose: () => void;
+  /** Action en fin de liste, hors des résultats (ex. importer une recette) : ne compte pas comme résultat de recherche. */
+  footer?: SheetItem;
   /** Contenu fixe entre le titre et la liste (ex. choix de la semaine). */
   header?: ReactNode;
   /** Liste filtrée par une recherche (champ fourni dans `header`) : `query` saisie, `status` = résultat à annoncer. */
@@ -141,6 +144,7 @@ export function BottomSheet({
         )}
         <div ref={listRef} className={s.sheetList} data-sheet-scroll>
           <SheetItems items={items} />
+          {footer && <SheetItemButton item={footer} />}
         </div>
       </div>
     </>
@@ -149,9 +153,12 @@ export function BottomSheet({
 
 /** Mémoïsé : la frappe dans la recherche ne redessine la liste que lorsque les résultats changent. */
 const SheetItems = memo(function SheetItems({ items }: { items: SheetItem[] }) {
-  return items.map((o) => (
+  return items.map((o) => <SheetItemButton key={o.key} item={o} />);
+});
+
+function SheetItemButton({ item: o }: { item: SheetItem }) {
+  return (
     <button
-      key={o.key}
       type="button"
       className={`${s.sheetItem} ${o.media ? s.sheetItemMedia : ''} ${o.selected ? s.sheetItemOn : ''}`}
       onClick={o.onPick}
@@ -164,8 +171,8 @@ const SheetItems = memo(function SheetItems({ items }: { items: SheetItem[] }) {
         </span>
       )}
     </button>
-  ));
-});
+  );
+}
 
 export const TOAST_MS = 1800;
 
