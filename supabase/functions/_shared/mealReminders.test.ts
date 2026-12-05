@@ -94,8 +94,9 @@ describe('message', () => {
 describe('action « send » (pg_cron)', () => {
   it('envoie à tous les appareils, pour 2 h au plus', async () => {
     expect(await send()).toEqual({ status: 200, body: { sent: 2, failed: 0 } });
-    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([device(1).endpoint, device(2).endpoint]);
-    expect(fetchImpl.mock.calls[0]![1]!.headers).toMatchObject({ TTL: '7200' });
+    // Envois en parallèle, chacun après son chiffrement : l'ordre des requêtes n'est pas garanti.
+    expect(fetchImpl.mock.calls.map(([url]) => String(url)).sort()).toEqual([device(1).endpoint, device(2).endpoint]);
+    for (const [, init] of fetchImpl.mock.calls) expect(init!.headers).toMatchObject({ TTL: '7200' });
     expect(store.release).not.toHaveBeenCalled();
   });
 
