@@ -5,7 +5,7 @@ import { RecipeImage } from '../components/RecipeImage';
 import { WeekNav } from '../components/WeekNav';
 import { ChevronRight } from '../components/icons';
 import {
-  addDays,
+  dayOnWeekChange,
   formatDayLong,
   lastPlannableWeek,
   relativeWeek,
@@ -13,7 +13,6 @@ import {
   weekDates,
   weekOffset,
   weekStart,
-  weekdayOf,
   type IsoDate,
 } from '../domain/calendar';
 import { dayHasMeal, planKey, plannedCount } from '../domain/logic';
@@ -38,8 +37,8 @@ export default function Planning() {
   const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
   const ids = useMemo(() => new Set(byId.keys()), [byId]);
 
-  // Changer de semaine garde le même jour de la semaine (mardi → mardi suivant).
-  const goToWeek = (monday: IsoDate) => setSelected(addDays(monday, weekdayOf(selected)));
+  // Changer de semaine : aujourd'hui sur la semaine en cours, sinon lundi en avançant, dimanche en reculant.
+  const goToWeek = (monday: IsoDate) => setSelected(dayOnWeekChange(monday, selected, today));
 
   return (
     <main className={s.page}>

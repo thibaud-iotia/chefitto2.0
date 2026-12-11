@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  dayOnWeekChange,
   daysBetween,
   formatDayLong,
   formatDayMedium,
@@ -103,5 +104,21 @@ describe('dates du planning', () => {
     expect(relativeWeek(3)).toBe('dans 3 semaines');
     expect(relativeWeek(-1)).toBe('la semaine dernière');
     expect(relativeWeek(-4)).toBe('il y a 4 semaines');
+  });
+
+  it('jour sélectionné au changement de semaine', () => {
+    const today = '2026-11-20'; // vendredi, semaine du 16
+    // Depuis la semaine en cours : lundi en avançant, dimanche en reculant.
+    expect(dayOnWeekChange('2026-11-23', today, today)).toBe('2026-11-23');
+    expect(dayOnWeekChange('2026-11-09', today, today)).toBe('2026-11-15');
+    // Depuis une autre semaine, quel que soit le jour sélectionné.
+    expect(dayOnWeekChange('2026-11-30', '2026-11-27', today)).toBe('2026-11-30');
+    expect(dayOnWeekChange('2026-11-02', '2026-11-11', today)).toBe('2026-11-08');
+    // Retour sur la semaine en cours, dans un sens comme dans l'autre : aujourd'hui.
+    expect(dayOnWeekChange('2026-11-16', '2026-11-23', today)).toBe(today);
+    expect(dayOnWeekChange('2026-11-16', '2026-11-15', today)).toBe(today);
+    // Changement d'année.
+    expect(dayOnWeekChange('2026-12-28', '2026-12-21', today)).toBe('2026-12-28');
+    expect(dayOnWeekChange('2025-12-29', '2026-01-05', today)).toBe('2026-01-04');
   });
 });

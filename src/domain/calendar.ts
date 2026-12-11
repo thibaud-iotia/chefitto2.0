@@ -76,6 +76,16 @@ export function weekOffset(iso: IsoDate, today: IsoDate): number {
   return Math.round(daysBetween(weekStart(today), weekStart(iso)) / 7);
 }
 
+/**
+ * Jour sélectionné quand on passe à la semaine du lundi `monday` depuis le jour `from` :
+ * aujourd'hui si c'est la semaine en cours, sinon le premier jour rencontré dans le sens du déplacement
+ * (lundi en avançant, dimanche en reculant).
+ */
+export function dayOnWeekChange(monday: IsoDate, from: IsoDate, today: IsoDate): IsoDate {
+  if (monday === weekStart(today)) return today;
+  return monday > weekStart(from) ? monday : addDays(monday, 6);
+}
+
 /** Lundi de la dernière semaine planifiable. */
 export function lastPlannableWeek(today: IsoDate): IsoDate {
   return addDays(weekStart(today), 7 * PLAN_WEEKS_AHEAD);

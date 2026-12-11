@@ -311,14 +311,13 @@ describe('Planning', () => {
     expect(screen.getByText('Semaine du 16 au 22 nov.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Aujourd'hui" })).not.toBeInTheDocument();
 
-    // Semaine prochaine : même jour de la semaine sélectionné.
+    // Semaine prochaine : le lundi est sélectionné.
     await user.click(next);
     expect(screen.getByText('Semaine du 23 au 29 nov.')).toBeInTheDocument();
     expect(screen.getByText('0 repas sur 14 la semaine prochaine')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Vendredi 27 novembre' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Lundi 23 novembre' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('tab', { name: 'Vendredi 20 novembre' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Lundi 23 novembre' }));
     await user.click(screen.getByRole('button', { name: /Choisir le repas du Lundi 23 novembre soir/ }));
     await user.click(within(screen.getByRole('dialog', { name: 'Lundi 23 nov. · Soir' })).getByRole('button', { name: /Mousse au chocolat/ }));
     expect(store.getState().plan).toEqual({ [`2026-11-23:1`]: expect.any(String) });
@@ -332,6 +331,19 @@ describe('Planning', () => {
     expect(next).toHaveAttribute('aria-disabled', 'true');
     await user.click(next);
     expect(screen.getByText('Semaine du 7 au 13 déc.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Lundi 7 décembre' })).toHaveAttribute('aria-selected', 'true');
+
+    // En reculant hors de la semaine en cours : le dimanche, même si un autre jour était sélectionné.
+    await user.click(screen.getByRole('tab', { name: 'Mercredi 9 décembre' }));
+    await user.click(prev);
+    expect(screen.getByText('Semaine du 30 nov. au 6 déc.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Dimanche 6 décembre' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(prev);
+    await user.click(prev);
+    // De retour sur la semaine en cours : aujourd'hui.
+    expect(screen.getByText('Semaine du 16 au 22 nov.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Vendredi 20 novembre' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(next);
 
     // Retour à aujourd'hui.
     await user.click(screen.getByRole('button', { name: "Aujourd'hui" }));
@@ -344,6 +356,7 @@ describe('Planning', () => {
     await user.click(prev);
     expect(screen.getByText('Semaine du 9 au 15 nov.')).toBeInTheDocument();
     expect(screen.getByText('0 repas sur 14 la semaine dernière')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Dimanche 15 novembre' })).toHaveAttribute('aria-selected', 'true');
     await user.click(prev);
     expect(screen.getByText('0 repas sur 14 il y a 2 semaines')).toBeInTheDocument();
   });
