@@ -294,8 +294,9 @@ Au premier login, les 8 recettes de la maquette sont insérées pour l'utilisate
 - [x] Rappels : clés VAPID (secret GitHub, secrets Supabase), `supabase/schema.sql` ré-exécuté, `meal-reminders` et
       `today-widget` déployées (auto en CI). Ne pas relancer `npm run vapid` : les abonnements seraient invalidés.
 - [x] Notifications : `VAPID_SUBJECT` d'exemple remplacé par la vraie adresse (2026-11-30)
-- [ ] Rappels automatiques : confirmer que les deux secrets Vault existent et que `supabase/reminders-cron.sql` a été
-      exécuté (`select * from cron.job_run_details order by start_time desc limit 5;`). Détails : README.
+- [x] Rappels automatiques : `supabase/reminders-cron.sql` exécuté ; secrets Vault créés le 2026-12-11 (ils
+      manquaient : chaque rappel dû échouait sur « Secrets Vault … absents »), avec un nouveau `CRON_SECRET`.
+      Contrôle : `select * from cron.job_run_details order by start_time desc limit 5;`. Détails : README.
 - [x] Vidéos du mode cuisine : créer une clé YouTube Data API v3 (Google Cloud Console), puis
       `npx supabase secrets set YOUTUBE_API_KEY=... --project-ref <ref>`, ré-exécuter `supabase/schema.sql`
       (table `step_videos_cache`) et `npx supabase functions deploy step-videos --project-ref <ref> --use-api`
